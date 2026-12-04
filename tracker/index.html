@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Jarvis — Build Tracker</title>
+<style>
+  :root { --bg:#0B0F14; --s1:#121821; --s2:#1A2230; --b:#263248; --t:#E6EDF6; --m:#8FA0B8; --cy:#22D3EE; --vi:#A78BFA; --ok:#22C55E; --wa:#F59E0B; --er:#EF4444; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--t); }
+  header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:14px 18px; border-bottom:1px solid var(--b); position:sticky; top:0; background:var(--bg); z-index:5; }
+  h1 { font-size:1.05rem; margin:0; }
+  .orb { width:10px; height:10px; border-radius:50%; background:var(--cy); box-shadow:0 0 10px var(--cy); }
+  select,input,button { font:inherit; color:var(--t); background:var(--s1); border:1px solid var(--b); border-radius:8px; padding:6px 9px; }
+  button { cursor:pointer; }
+  .bar { flex:1; min-width:220px; height:10px; background:var(--s2); border-radius:99px; overflow:hidden; }
+  .bar > div { height:100%; background:linear-gradient(90deg,var(--cy),var(--vi)); }
+  .pct { font-family:"JetBrains Mono",monospace; color:var(--m); font-size:.85rem; }
+  .board { display:grid; grid-template-columns:repeat(4,minmax(240px,1fr)); gap:12px; padding:14px 18px; overflow-x:auto; }
+  .col { background:var(--s1); border:1px solid var(--b); border-radius:12px; min-height:60vh; }
+  .col h2 { font-size:.82rem; text-transform:uppercase; letter-spacing:.06em; color:var(--m); margin:0; padding:12px; display:flex; justify-content:space-between; }
+  .col.over { outline:2px dashed var(--cy); }
+  .card { background:var(--s2); border:1px solid var(--b); border-radius:10px; margin:8px; padding:10px; cursor:grab; }
+  .card:hover { border-color:var(--cy); }
+  .id { font-family:"JetBrains Mono",monospace; font-size:.72rem; color:var(--m); }
+  .title { margin:4px 0 8px; font-size:.9rem; line-height:1.3; }
+  .tag { display:inline-block; font-size:.68rem; padding:2px 7px; border-radius:99px; border:1px solid var(--b); color:var(--m); margin-right:4px; }
+  .P0 { color:var(--er); border-color:var(--er); } .P1 { color:var(--wa); border-color:var(--wa); } .P2 { color:var(--m); }
+  .blk { color:var(--wa); font-size:.72rem; margin-top:6px; }
+  .note { color:var(--m); font-size:.74rem; margin-top:6px; }
+  @media (max-width:900px){ .board{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<header>
+  <span class="orb"></span><h1>Jarvis — Build Tracker</h1>
+  <select id="phase"></select>
+  <select id="epic"><option value="">All epics</option></select>
+  <input id="q" type="search" placeholder="Search…" />
+  <div class="bar" title="overall progress"><div id="fill" style="width:0%"></div></div>
+  <span class="pct" id="pct"></span>
+</header>
+<main class="board" id="board"></main>
+<script>
+const COLS = [["todo","To do"],["doing","In progress"],["blocked","Blocked (needs input)"],["done","Done"]];
+let data = {tasks:[], phases:{}};
+const $ = s => document.querySelector(s);
+
+async function load(){
+  data = await (await fetch("tasks.json?"+Date.now())).json();
+  const ph = $("#phase");
+  if(!ph.options.length){
+    ph.innerHTML = '<option value="">All phases</option>' + Object.entries(data.phases).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+    const epics = [...new Set(data.tasks.map(t=>t.epic))];
+    $("#epic").innerHTML = '<option value="">All epics</option>' + epics.map(e=>`<option>${e}</option>`).join("");
+  }
+  render();
+}
+function render(){
+  const ph=$("#phase").value, ep=$("#epic").value, q=$("#q").value.toLowerCase();
+  const all = data.tasks;
+  const done = all.filter(t=>t.status==="done").length;
+  $("#fill").style.width = (100*done/all.length)+"%";
+  $("#pct").textContent = `${done}/${all.length} done`;
+  const list = all.filter(t=>(!ph||String(t.phase)===ph)&&(!ep||t.epic===ep)&&(!q||(t.title+t.key+t.id).toLowerCase().includes(q)));
+  $("#board").innerHTML = COLS.map(([s,label])=>{
+    const items = list.filter(t=>t.status===s);
+    return `<section class="col" data-s="${s}"><h2>${label}<span>${items.length}</span></h2>${items.map(t=>`
+      <article class="card" draggable="true" data-k="${t.key}">
+        <div class="id">${t.id} · P${t.phase}${t.issue?` · <a href="${t.issue}" target="_blank" style="color:var(--cy)">issue</a>`:""}</div>
+        <div class="title">${t.title}</div>
+        <span class="tag ${t.priority}">${t.priority}</span><span class="tag">${t.epic}</span>
+        ${t.blocked_on?`<div class="blk">⚠ needs: ${t.blocked_on}</div>`:""}
+        ${t.notes?`<div class="note">${t.notes}</div>`:""}
+      </article>`).join("")}</section>`;
+  }).join("");
+  document.querySelectorAll(".card").forEach(c=>c.addEventListener("dragstart",e=>e.dataTransfer.setData("k",c.dataset.k)));
+  document.querySelectorAll(".col").forEach(col=>{
+    col.addEventListener("dragover",e=>{e.preventDefault();col.classList.add("over");});
+    col.addEventListener("dragleave",()=>col.classList.remove("over"));
+    col.addEventListener("drop",async e=>{
+      e.preventDefault(); col.classList.remove("over");
+      const key=e.dataTransfer.getData("k");
+      await fetch("/api/set",{method:"POST",body:JSON.stringify({key,status:col.dataset.s})});
+      load();
+    });
+  });
+}
+["#phase","#epic"].forEach(s=>$(s).addEventListener("change",render));
+$("#q").addEventListener("input",render);
+load(); setInterval(load,8000);
+</script>
+</body>
+</html>

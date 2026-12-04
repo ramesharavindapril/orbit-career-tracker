@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+secrets/
+config/facts.local.yaml
+config/resume.base.md
+data/*.db
+data/*.sqlite
+node_modules/
+.DS_Store
