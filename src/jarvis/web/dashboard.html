@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Jarvis — Mission Control</title>
+<style>
+  :root { --bg:#0B0F14; --s1:#121821; --s2:#1A2230; --b:#243044; --t:#E8EEF7; --m:#8FA0B8; --cy:#22D3EE; --vi:#A78BFA; --ok:#22C55E; --wa:#F59E0B; --er:#EF4444; }
+  [data-theme="light"] { --bg:#F4F7FB; --s1:#FFFFFF; --s2:#EAF0F8; --b:#CFD9E6; --t:#0F172A; --m:#475569; --cy:#0891B2; --vi:#6D28D9; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--t); display:flex; min-height:100vh; }
+  aside { width:220px; background:var(--s1); border-right:1px solid var(--b); padding:14px 10px; display:flex; flex-direction:column; gap:4px; }
+  .brand { font-weight:800; letter-spacing:.04em; padding:6px 10px 14px; display:flex; align-items:center; gap:8px; }
+  .orb { width:10px; height:10px; border-radius:50%; background:var(--cy); box-shadow:0 0 10px var(--cy); animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.45} }
+  @media (prefers-reduced-motion:reduce){ .orb{animation:none;} }
+  nav button { width:100%; text-align:left; background:transparent; color:var(--m); border:0; padding:9px 10px; border-radius:8px; cursor:pointer; font:inherit; }
+  nav button.active, nav button:hover { background:var(--s2); color:var(--t); }
+  .main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 18px; border-bottom:1px solid var(--b); background:var(--s1); }
+  .pill { font-size:.78rem; padding:4px 10px; border-radius:999px; border:1px solid var(--b); background:var(--s2); }
+  .pill.warn { border-color:var(--wa); color:var(--wa); }
+  .pill.kill { border-color:var(--er); color:var(--er); cursor:pointer; font-weight:700; }
+  button,input,select,textarea { font:inherit; color:var(--t); background:var(--s2); border:1px solid var(--b); border-radius:8px; padding:7px 10px; }
+  button.primary { background:var(--cy); color:#042029; border-color:var(--cy); font-weight:700; cursor:pointer; }
+  .content { padding:18px; display:grid; gap:14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+  .card { background:var(--s1); border:1px solid var(--b); border-radius:12px; padding:14px; }
+  .card strong.big { font-size:1.6rem; color:var(--cy); display:block; }
+  .mono { font-family:"JetBrains Mono",monospace; font-size:.82rem; }
+  table { width:100%; border-collapse:collapse; font-size:.88rem; }
+  th,td { padding:9px 10px; border-bottom:1px solid var(--b); text-align:left; }
+  th { color:var(--m); }
+  .kanban { display:grid; grid-template-columns:repeat(5,minmax(180px,1fr)); gap:10px; overflow-x:auto; }
+  .col { background:var(--s1); border:1px solid var(--b); border-radius:12px; padding:10px; min-height:260px; }
+  .item { background:var(--s2); border:1px solid var(--b); border-radius:8px; padding:8px; margin-top:8px; }
+  dialog { background:var(--s1); color:var(--t); border:1px solid var(--b); border-radius:12px; padding:16px; width:min(480px,calc(100% - 24px)); }
+  @media (max-width:760px){ body{flex-direction:column;} aside{width:100%;flex-direction:row;overflow-x:auto;} nav{display:flex;gap:4px;} }
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><span class="orb" id="orb"></span>JARVIS</div>
+  <nav id="nav">
+    <button data-p="home" class="active">Command Center</button>
+    <button data-p="approvals">Approvals</button>
+    <button data-p="jobs">Jobs</button>
+    <button data-p="pipeline">Pipeline</button>
+    <button data-p="inbox">Inbox</button>
+    <button data-p="interviews">Interviews</button>
+    <button data-p="console">Agent Console</button>
+    <button data-p="settings">Settings &amp; Policy</button>
+  </nav>
+</aside>
+<div class="main">
+  <header>
+    <span class="pill" id="statusPill">Agent: Idle</span>
+    <span class="pill warn" id="dryPill">DRY-RUN ON</span>
+    <button class="pill kill" id="killBtn" type="button">STOP (Kill Switch)</button>
+    <input id="cmd" type="search" placeholder="Cmd+K: filter or command…" style="margin-left:auto;min-width:220px;" />
+    <button id="themeBtn" type="button">Theme</button>
+  </header>
+  <main class="content" id="view"></main>
+</div>
+<dialog id="drawer"></dialog>
+<script>
+let S = {jobs:[],applications:[],approvals:[],threads:[],interviews:[],decisions:[],facts:{},integrations:{}};
+let page = "home";
+const $ = s => document.querySelector(s);
+
+async function refresh(){
+  S = await (await fetch("/api/state")).json();
+  $("#dryPill").textContent = S.dry_run ? "DRY-RUN ON" : "LIVE MODE";
+  $("#dryPill").className = "pill " + (S.dry_run ? "warn" : "");
+  $("#killBtn").textContent = S.killed ? "KILLED (Resume)" : "STOP (Kill Switch)";
+  $("#statusPill").textContent = S.killed ? "Agent: PAUSED" : "Agent: Ready";
+  render();
+}
+function render(){
+  const v = $("#view");
+  const q = $("#cmd").value.toLowerCase().trim();
+  if(page==="home"){
+    v.innerHTML = `<div class="grid">
+      <div class="card"><strong class="big">${S.approvals.length}</strong>Needs your decision</div>
+      <div class="card"><strong class="big">${S.jobs.length}</strong>Tracked jobs</div>
+      <div class="card"><strong class="big">${S.applications.length}</strong>Applications</div>
+      <div class="card"><strong class="big">${S.interviews.length}</strong>Interviews</div>
+      <div class="card"><strong class="big mono">$${S.cost_today.toFixed(4)}</strong>LLM cost today</div>
+    </div>
+    <div class="card"><h3>Recent Agent Decisions</h3><table><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Verdict</th><th>Reason</th></tr></thead><tbody>
+      ${S.decisions.slice(0,8).map(d=>`<tr><td class="mono">${d.at.slice(11,19)}</td><td>${d.actor}</td><td>${d.action}</td><td>${d.verdict}</td><td>${d.reason}</td></tr>`).join("")}
+    </tbody></table></div>`;
+  } else if(page==="approvals"){
+    v.innerHTML = S.approvals.length ? S.approvals.map(a=>`<div class="card">
+      <strong>${a.kind.toUpperCase()}: ${a.subject}</strong> <span class="pill">${a.risk}</span>
+      <pre class="mono" style="white-space:pre-wrap">${JSON.stringify(a.payload,null,2)}</pre>
+      <button class="primary" onclick="act('${a.id}','approve')">Approve</button>
+      <button onclick="act('${a.id}','reject')">Reject</button>
+    </div>`).join("") : `<div class="card">No pending approvals.</div>`;
+  } else if(page==="jobs"){
+    const rows = S.jobs.filter(j=>!q||(j.title+j.company+j.location).toLowerCase().includes(q));
+    v.innerHTML = `<div class="card"><table><thead><tr><th>Fit</th><th>Role</th><th>Company</th><th>Location</th><th>Source</th></tr></thead><tbody>
+      ${rows.map(j=>`<tr><td class="mono">${j.score?j.score.fit:"-"}</td><td><a href="${j.url}" target="_blank" style="color:var(--cy)">${j.title}</a></td><td>${j.company}</td><td>${j.location}</td><td>${(j.sources||[j.source]).join(", ")}</td></tr>`).join("")}
+    </tbody></table></div>`;
+  } else if(page==="pipeline"){
+    const cols=["applied","screening","interview","offer","closed"];
+    v.innerHTML = `<div class="kanban">${cols.map(c=>`<div class="col"><strong>${c.toUpperCase()}</strong>
+      ${S.applications.filter(a=>a.status===c).map(a=>`<div class="item"><div><strong>${a.company}</strong></div><div>${a.title}</div></div>`).join("")}
+    </div>`).join("")}</div>`;
+  } else if(page==="inbox"){
+    v.innerHTML = S.threads.length ? S.threads.map(t=>`<div class="card"><strong>${t.subject}</strong> <span class="pill">${t.category}</span>${t.injection_flag?'<span class="pill kill">INJECTION FLAGGED</span>':''}<p>${t.snippet}</p>${t.draft?`<pre class="mono">${t.draft}</pre>`:""}</div>`).join("") : `<div class="card">No triaged threads yet.</div>`;
+  } else if(page==="interviews"){
+    v.innerHTML = S.interviews.length ? S.interviews.map(i=>`<div class="card"><strong>${i.title} — ${i.company}</strong><div class="mono">${i.starts_at} · ${i.mode}</div></div>`).join("") : `<div class="card">No scheduled interviews yet.</div>`;
+  } else if(page==="console"){
+    v.innerHTML = `<div class="card"><h3>Live Agent Trace</h3><div id="feed" class="mono">${S.decisions.map(d=>`<div>[${d.at}] ${d.actor}.${d.action}(${d.target}) => ${d.verdict} — ${d.reason}</div>`).join("")}</div></div>`;
+  } else if(page==="settings"){
+    v.innerHTML = `<div class="card"><h3>Policy &amp; Integrations</h3>
+      <p><button onclick="toggleDry()">Toggle Dry-Run (currently ${S.dry_run})</button></p>
+      <pre class="mono">${JSON.stringify({integrations:S.integrations,facts:S.facts},null,2)}</pre></div>`;
+  }
+}
+async function act(id,a){ await fetch(`/api/approvals/${id}/${a}`,{method:"POST"}); refresh(); }
+async function toggleDry(){ await fetch("/api/dry-run",{method:"POST",body:JSON.stringify({dry_run:!S.dry_run})}); refresh(); }
+$("#killBtn").onclick = async () => {
+  if(!S.killed && !confirm("Activate global kill switch?")) return;
+  await fetch("/api/kill",{method:"POST",body:JSON.stringify({killed:!S.killed})}); refresh();
+};
+$("#themeBtn").onclick = () => { document.documentElement.dataset.theme = document.documentElement.dataset.theme==="dark"?"light":"dark"; };
+$("#nav").addEventListener("click", e => {
+  if(!e.target.dataset.p) return;
+  page = e.target.dataset.p;
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b===e.target));
+  render();
+});
+$("#cmd").addEventListener("input", render);
+document.addEventListener("keydown", e => { if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){ e.preventDefault(); $("#cmd").focus(); }});
+refresh();
+</script>
+</body>
+</html>

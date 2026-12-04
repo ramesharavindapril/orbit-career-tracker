@@ -1,0 +1,36 @@
+from __future__ import annotations
+
+import os
+import pathlib
+
+from pydantic import BaseModel
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseModel):
+    db_path: str = str(ROOT / "data" / "jarvis.sqlite")
+    facts_path: str = ""
+    profile_path: str = str(ROOT / "config" / "profile.yaml")
+    llm_provider: str = "fake"  # fake | anthropic | gemini
+    cheap_model: str = "claude-haiku-4-5"
+    strong_model: str = "claude-sonnet-4-5"
+    gemini_cheap_model: str = "gemini-2.5-flash"
+    gemini_strong_model: str = "gemini-2.5-pro"
+    notifier: str = "console"  # console | telegram | whatsapp
+    dry_run_default: bool = True
+    public_base_url: str = "http://127.0.0.1:8000"
+    daily_llm_budget_usd: float = 2.0
+
+    @classmethod
+    def load(cls) -> "Settings":
+        s = cls()
+        for field in cls.model_fields:
+            env = os.environ.get("JARVIS_" + field.upper())
+            if env is not None:
+                cur = getattr(s, field)
+                setattr(s, field, (env.lower() in ("1", "true", "yes")) if isinstance(cur, bool) else type(cur)(env))
+        if not s.facts_path:
+            local = ROOT / "config" / "facts.local.yaml"
+            s.facts_path = str(local if local.exists() else ROOT / "config" / "facts.example.yaml")
+        return s
