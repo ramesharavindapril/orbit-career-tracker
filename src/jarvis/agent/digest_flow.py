@@ -1,12 +1,19 @@
 from __future__ import annotations
 
+import json
+
 from ..db import Store
 from ..models import Job, Score
 from ..notify import Button, Notifier, OutgoingMessage, parse_command
 from ..policy import PolicyEngine
 
 
-def send_morning_digest(items: list[tuple[Job, Score]], notifier: Notifier, limit: int = 5) -> list[Job]:
+def send_morning_digest(
+    items: list[tuple[Job, Score]],
+    notifier: Notifier,
+    limit: int = 5,
+    store: Store | None = None,
+) -> list[Job]:
     top = items[:limit]
     if not top:
         notifier.send(OutgoingMessage(text="Jarvis Digest: No new matches above threshold today."))
@@ -32,10 +39,36 @@ def send_morning_digest(items: list[tuple[Job, Score]], notifier: Notifier, limi
             )
         )
         shown.append(job)
+    if store is not None:
+        store.kv_set("last_digest_job_ids", json.dumps([j.id for j in shown]))
     return shown
 
 
-def handle_inbound_command(text: str, shown_jobs: list[Job], scores: dict[str, Score], store: Store, policy: PolicyEngine, notifier: Notifier) -> str:
+def load_last_digest(store: Store, profile_hash: str) -> tuple[list[Job], dict[str, Score]]:
+    raw = store.kv_get("last_digest_job_ids")
+    if not raw:
+        return [], {}
+    ids = json.loads(raw)
+    jobs: list[Job] = []
+    scores: dict[str, Score] = {}
+    for jid in ids:
+        j = store.get_job(jid)
+        if j:
+            jobs.append(j)
+            sc = store.get_score(jid, profile_hash)
+            if sc:
+                scores[jid] = sc
+    return jobs, scores
+
+
+def handle_inbound_command(
+    text: str,
+    shown_jobs: list[Job],
+    scores: dict[str, Score],
+    store: Store,
+    policy: PolicyEngine,
+    notifier: Notifier,
+) -> str:
     cmd = parse_command(text)
     if cmd.kind == "stop":
         store.kv_set("kill_switch", "1")
@@ -56,12 +89,27 @@ def handle_inbound_command(text: str, shown_jobs: list[Job], scores: dict[str, S
         notifier.send(OutgoingMessage(text=msg))
         return msg
 
+    if cmd.kind == "details":
+        lines = []
+        for idx in cmd.indices:
+            if 1 <= idx <= len(shown_jobs):
+                j = shown_jobs[idx - 1]
+                sc = scores.get(j.id)
+                fit_line = f"{sc.fit}/100 ({sc.reason})" if sc else "unscored"
+                lines.append(f"#{idx} {j.title} @ {j.company}\nFit: {fit_line}\nURL: {j.url}")
+        reply = "\n\n".join(lines) or "No matching job indices."
+        notifier.send(OutgoingMessage(text=reply))
+        return reply
+
     if cmd.kind == "apply":
         results = []
         for idx in cmd.indices:
             if 1 <= idx <= len(shown_jobs):
                 j = shown_jobs[idx - 1]
-                sc = scores[j.id]
+                sc = scores.get(j.id)
+                if not sc:
+                    results.append(f"#{idx} {j.company}: missing score")
+                    continue
                 tier = "B" if any(h in j.url.lower() for h in ("linkedin.com", "naukri.com")) else "A"
                 dec = policy.check_apply(j, sc, tier=tier)
                 if dec.verdict in ("allow", "dry_run"):
@@ -80,5 +128,5 @@ def handle_inbound_command(text: str, shown_jobs: list[Job], scores: dict[str, S
         notifier.send(OutgoingMessage(text=reply))
         return reply
 
-    notifier.send(OutgoingMessage(text="Commands: status, pending, apply 1,3, skip 2, STOP"))
+    notifier.send(OutgoingMessage(text="Commands: status, pending, apply 1,3, skip 2, details 1, STOP"))
     return "help"

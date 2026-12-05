@@ -4,17 +4,23 @@ import asyncio
 import json
 import os
 import pathlib
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, StreamingResponse
 
+from ..agent.digest_flow import handle_inbound_command, load_last_digest, send_morning_digest
 from ..config import Settings
 from ..db import Store
 from ..facts import Facts, Profile
 from ..gmail import GmailClient
 from ..interviews import log_debrief
-from ..notify import ConsoleNotifier, verify_meta_signature
+from ..llm import get_llm
+from ..notify import ConsoleNotifier, TelegramNotifier, verify_meta_signature
 from ..policy import PolicyEngine
+from ..scheduler import build_scheduler
+from ..sources import parse_alert_email
+from ..triage import process_recruiter_email
 
 WEB_DIR = pathlib.Path(__file__).resolve().parents[1] / "web"
 
@@ -26,9 +32,73 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
     facts = Facts.load(s.facts_path)
     policy = PolicyEngine(db, profile)
     gmail = GmailClient()
-    notifier = ConsoleNotifier()
+    tg = TelegramNotifier()
+    notifier = tg if (s.notifier == "telegram" and tg.configured()) else ConsoleNotifier()
+    llm = get_llm(s, db)
 
-    app = FastAPI(title="Jarvis — Personal Job-Hunt Agent", telemetry={"tracing": False, "logs": False, "metrics": False})
+    def handle_tg_cmd(text: str) -> str:
+        shown, scores = load_last_digest(db, profile.hash)
+        return handle_inbound_command(text, shown, scores, db, policy, notifier)
+
+    def run_digest_cycle() -> int:
+        top = db.top_scored(limit=5, min_fit=50)
+        shown = send_morning_digest(top, notifier, limit=5, store=db)
+        return len(shown)
+
+    def poll_gmail_cycle() -> int:
+        if not gmail.token_path.exists():
+            return 0
+        seen = set(json.loads(db.kv_get("gmail_seen_ids") or "[]"))
+        count = 0
+        for msg in gmail.fetch_recent_messages(max_results=10):
+            if msg["id"] in seen:
+                continue
+            seen.add(msg["id"])
+            alerts = parse_alert_email(msg["sender"], msg["subject"], msg["body"])
+            if alerts:
+                for j in alerts:
+                    db.upsert_job(j)
+                count += len(alerts)
+            elif any(k in (msg["subject"] + msg["body"]).lower() for k in ("interview", "shortlisted", "recruiter", "offer")):
+                process_recruiter_email(msg["sender"], msg["subject"], msg["body"], db, policy, llm)
+                count += 1
+        db.kv_set("gmail_seen_ids", json.dumps(list(seen)[-200:]))
+        return count
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        if os.environ.get("JARVIS_DISABLE_BACKGROUND") == "1":
+            yield
+            return
+        sched = build_scheduler(run_digest_cycle, poll_fn=poll_gmail_cycle)
+        sched.start()
+        stop_ev = asyncio.Event()
+
+        async def tg_loop():
+            while not stop_ev.is_set():
+                try:
+                    if tg.configured():
+                        await asyncio.to_thread(tg.poll_once, db, handle_tg_cmd)
+                except Exception:
+                    pass
+                try:
+                    await asyncio.wait_for(stop_ev.wait(), timeout=3.0)
+                except asyncio.TimeoutError:
+                    pass
+
+        task = asyncio.create_task(tg_loop())
+        try:
+            yield
+        finally:
+            stop_ev.set()
+            task.cancel()
+            sched.shutdown(wait=False)
+
+    app = FastAPI(
+        title="Jarvis — Personal Job-Hunt Agent",
+        telemetry={"tracing": False, "logs": False, "metrics": False},
+        lifespan=lifespan,
+    )
     app.state.store = db
     app.state.settings = s
     app.state.profile = profile
@@ -60,11 +130,21 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             "facts": facts.data,
             "integrations": {
                 "gmail": gmail.status(),
-                "telegram": {"configured": bool(os.environ.get("TELEGRAM_BOT_TOKEN"))},
+                "telegram": {"configured": tg.configured()},
                 "whatsapp": {"configured": bool(os.environ.get("WA_TOKEN"))},
                 "llm": {"provider": s.llm_provider},
             },
         }
+
+    @app.post("/api/digest/run")
+    def trigger_digest():
+        count = run_digest_cycle()
+        return {"ok": True, "sent": count}
+
+    @app.post("/api/gmail/poll")
+    def trigger_gmail_poll():
+        processed = poll_gmail_cycle()
+        return {"ok": True, "processed": processed}
 
     @app.post("/api/kill")
     async def toggle_kill(request: Request):

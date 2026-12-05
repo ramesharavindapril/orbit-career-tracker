@@ -10,6 +10,7 @@ requires-python = ">=3.11"
 dependencies = [
   "fastapi", "uvicorn", "pydantic>=2", "pydantic-settings", "httpx", "apscheduler",
   "anthropic", "rapidfuzz", "beautifulsoup4", "pyyaml", "jinja2", "python-multipart", "playwright",
+  "google-api-python-client", "google-auth-oauthlib",
 ]
 
 [project.optional-dependencies]
