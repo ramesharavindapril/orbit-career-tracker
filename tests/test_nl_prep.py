@@ -2,7 +2,7 @@ from jarvis.agent.digest_flow import handle_inbound_command
 from jarvis.config import Settings
 from jarvis.db import Store
 from jarvis.facts import Profile
-from jarvis.interviews import generate_mock_questions, generate_thank_you_draft
+from jarvis.interviews import evaluate_mock_answer, generate_mock_question, generate_mock_questions, generate_thank_you_draft
 from jarvis.models import Job, Score
 from jarvis.nl_query import answer_pipeline_query
 from jarvis.notify import ConsoleNotifier
@@ -28,3 +28,8 @@ def test_nl_query_and_mock_interview_helpers():
     assert len(qs) == 3
     ty = generate_thank_you_draft("Postman", "Priya", "Senior SDET")
     assert "Priya" in ty and "Postman" in ty
+
+    mq = generate_mock_question("Senior SDET", "CI/CD & Flake Control", "Postman")
+    assert "Postman" in mq["question"]
+    ev = evaluate_mock_answer("Senior SDET", "CI/CD & Flake Control", mq["question"], "We run 200+ daily CI runs with Playwright and cut flake rate to <0.5%.", store=store)
+    assert ev["score"] >= 50 and ev["strengths"]
