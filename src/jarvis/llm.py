@@ -14,8 +14,8 @@ from .db import Store
 PRICING: dict[str, tuple[float, float]] = {
     "claude-haiku-4-5": (0.80, 4.00),
     "claude-sonnet-4-5": (3.00, 15.00),
-    "gemini-2.5-flash": (0.15, 0.60),
-    "gemini-2.5-pro": (1.25, 10.00),
+    "gemini-flash-latest": (0.15, 0.60),
+    "gemini-pro-latest": (1.25, 10.00),
     "fake": (0.0, 0.0),
 }
 
