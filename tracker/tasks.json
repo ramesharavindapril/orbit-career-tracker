@@ -589,7 +589,7 @@
       "title": "Referral finder + outreach drafts",
       "priority": "P2",
       "blocked_on": "",
-      "status": "todo",
+      "status": "done",
       "notes": "",
       "issue": "https://github.com/ramesharavindapril/jarvis/issues/45"
     },
@@ -602,7 +602,7 @@
       "title": "Company health + ghost-job flags",
       "priority": "P2",
       "blocked_on": "",
-      "status": "todo",
+      "status": "done",
       "notes": "",
       "issue": "https://github.com/ramesharavindapril/jarvis/issues/46"
     },
@@ -654,7 +654,7 @@
       "title": "Skill-gap radar from JDs and debriefs",
       "priority": "P2",
       "blocked_on": "",
-      "status": "todo",
+      "status": "done",
       "notes": "",
       "issue": "https://github.com/ramesharavindapril/jarvis/issues/50"
     },
@@ -667,7 +667,7 @@
       "title": "Offer comparator (CTC breakdown, buyout, joining bonus)",
       "priority": "P2",
       "blocked_on": "",
-      "status": "todo",
+      "status": "done",
       "notes": "",
       "issue": "https://github.com/ramesharavindapril/jarvis/issues/51"
     },
@@ -693,7 +693,7 @@
       "title": "Learn from skips to adjust scoring weights",
       "priority": "P2",
       "blocked_on": "",
-      "status": "todo",
+      "status": "done",
       "notes": "",
       "issue": "https://github.com/ramesharavindapril/jarvis/issues/53"
     },
