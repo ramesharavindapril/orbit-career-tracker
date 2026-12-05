@@ -15,7 +15,7 @@ from ..config import Settings
 from ..db import Store
 from ..facts import Facts, Profile
 from ..gmail import GmailClient
-from ..interviews import log_debrief
+from ..interviews import evaluate_mock_answer, generate_mock_question, log_debrief
 from ..llm import get_llm
 from ..models import Job
 from ..notify import ConsoleNotifier, TelegramNotifier, verify_meta_signature
@@ -229,6 +229,28 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         body = await request.json()
         log_debrief(iid, body.get("notes", ""), db)
         return {"ok": True}
+
+    @app.post("/api/mock/question")
+    async def mock_question(request: Request):
+        body = await request.json()
+        return generate_mock_question(
+            body.get("role", "Senior SDET"),
+            body.get("category", "CI/CD & Flake Control"),
+            body.get("company", ""),
+            llm=llm,
+        )
+
+    @app.post("/api/mock/evaluate")
+    async def mock_evaluate(request: Request):
+        body = await request.json()
+        return evaluate_mock_answer(
+            body.get("role", "Senior SDET"),
+            body.get("category", "CI/CD & Flake Control"),
+            body.get("question", ""),
+            body.get("answer", ""),
+            llm=llm,
+            store=db,
+        )
 
     @app.get("/api/stream")
     async def stream():

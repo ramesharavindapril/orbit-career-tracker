@@ -103,6 +103,7 @@
     <button data-p="pipeline">Pipeline</button>
     <button data-p="inbox">Inbox</button>
     <button data-p="interviews">Interviews</button>
+    <button data-p="mock">Mock Interview</button>
     <button data-p="analytics">Analytics &amp; Offers</button>
     <button data-p="console">Agent Console</button>
     <button data-p="settings">Settings &amp; Policy</button>
@@ -233,6 +234,29 @@ async function runDigest(){
   const r = await fetch("/api/digest/run", {method:"POST"}).then(x=>x.json());
   toast(`Telegram digest sent (${r.sent} cards)`); refresh();
 }
+async function genMockQ(){
+  const role = $("#mRole").value, category = $("#mCat").value, company = $("#mComp").value;
+  const r = await fetch("/api/mock/question", {method:"POST", body:JSON.stringify({role, category, company})}).then(x=>x.json());
+  $("#mQText").textContent = r.question;
+  $("#mQCard").style.display = "block";
+  $("#mEvalCard").style.display = "none";
+}
+async function evalMockA(){
+  const role = $("#mRole").value, category = $("#mCat").value, question = $("#mQText").textContent, answer = $("#mAns").value;
+  if(!answer.trim()) return toast("Write an answer first");
+  const ev = await fetch("/api/mock/evaluate", {method:"POST", body:JSON.stringify({role, category, question, answer})}).then(x=>x.json());
+  $("#mEvalCard").innerHTML = `
+    <div style="display:flex;gap:14px;align-items:center;margin-bottom:10px;">
+      ${fitRing(ev.score)}
+      <div><strong>Evaluation Score: ${ev.score}/100</strong><div style="color:var(--m);font-size:.85rem;">${role} · ${category}</div></div>
+    </div>
+    <div><strong>Strengths</strong><div class="chips" style="margin:6px 0 10px;">${(ev.strengths||[]).map(s=>`<span class="chip hit">✓ ${s}</span>`).join("")}</div></div>
+    <div><strong>Missing Signals</strong><div class="chips" style="margin:6px 0 10px;">${(ev.gaps||[]).map(g=>`<span class="chip miss">⚠ ${g}</span>`).join("")}</div></div>
+    <div style="margin-bottom:8px;"><strong>Follow-Up Pressure Test:</strong> <span style="color:var(--cy);">${ev.follow_up||""}</span></div>
+    <div><strong>Refined STAR Framing:</strong><p style="color:var(--m);margin:4px 0 0;">${ev.improved_star||""}</p></div>`;
+  $("#mEvalCard").style.display = "block";
+  toast("Mock answer evaluated");
+}
 
 function render(){
   const v = $("#view");
@@ -320,6 +344,37 @@ function render(){
     v.innerHTML = S.threads.length ? S.threads.map(t=>`<div class="card"><strong>${t.subject}</strong> <span class="pill">${t.category}</span>${t.injection_flag?'<span class="pill kill">INJECTION FLAGGED</span>':''}<p>${t.snippet}</p>${t.draft?`<pre class="mono">${t.draft}</pre>`:""}</div>`).join("") : `<div class="card">No triaged recruiter emails yet. Click <strong>Poll Gmail</strong> on Command Center to check your inbox.</div>`;
   } else if(page === "interviews"){
     v.innerHTML = S.interviews.length ? S.interviews.map(i=>`<div class="card"><strong>${i.title} — ${i.company}</strong><div class="mono">${i.starts_at} · ${i.mode}</div></div>`).join("") : `<div class="card">No scheduled interviews yet. Interview invites detected in Gmail appear here automatically with prep packs.</div>`;
+  } else if(page === "mock"){
+    v.innerHTML = `
+      <div class="card">
+        <div class="toolbar" style="margin-bottom:12px;">
+          <strong>Mock Interview Studio (Role &amp; Category)</strong>
+          <span class="pill">Gemini-Powered</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
+          <select id="mRole">
+            <option>Senior SDET</option><option>SDET Lead</option>
+            <option>Test Automation Architect</option><option>Backend &amp; API Quality</option>
+          </select>
+          <select id="mCat">
+            <option>CI/CD &amp; Flake Control</option><option>Playwright &amp; UI Architecture</option>
+            <option>API &amp; Contract Testing</option><option>System Design (StreamGuard)</option>
+            <option>Performance &amp; Observability (k6/Datadog)</option><option>Behavioral / STAR</option>
+          </select>
+          <input id="mComp" placeholder="Target company (optional)" />
+          <button class="primary" onclick="genMockQ()">Generate Question</button>
+        </div>
+      </div>
+      <div class="card" id="mQCard" style="display:none;">
+        <strong style="color:var(--cy);">Interviewer Question</strong>
+        <p id="mQText" style="font-size:1.02rem;margin:8px 0 12px;"></p>
+        <textarea id="mAns" rows="5" style="width:100%;" placeholder="Type your STAR / technical architecture answer here..."></textarea>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button class="primary" onclick="evalMockA()">Evaluate Answer</button>
+          <button onclick="genMockQ()">Next Question</button>
+        </div>
+      </div>
+      <div class="card" id="mEvalCard" style="display:none;"></div>`;
   } else if(page === "analytics"){
     v.innerHTML = `
       <div class="grid">

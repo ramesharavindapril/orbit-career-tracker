@@ -76,3 +76,87 @@ def generate_thank_you_draft(company: str, interviewer: str = "Team", role: str 
         "I enjoyed discussing your quality engineering roadmap and CI/CD architecture, and I'm excited about the opportunity to contribute.\n\n"
         "Best regards,\nRamesh Aravind"
     )
+
+
+MOCK_BANK: dict[str, list[str]] = {
+    "Playwright & UI Architecture": [
+        "How did you migrate from single-threaded Selenium to parallel Playwright + Cypress across Chrome, Firefox, and Safari without inflating flake rates?",
+        "How do you design Playwright fixtures, auth state reuse, and locators so 500+ E2E tests stay maintainable across squads?",
+    ],
+    "CI/CD & Flake Control": [
+        "Walk through your 4-layer CI/CD pipeline (22 checks, 200+ daily runs). How did you cut flake rate from ~10%+ to <0.5% without masking real bugs?",
+        "How do you structure mutation testing and OpenAPI schema gates in GitHub Actions so CI stays under 10 minutes?",
+    ],
+    "API & Contract Testing": [
+        "At Adobe, you caught 3 critical contract mismatches before production. How do you design contract and API fuzzing tests across microservices?",
+        "How do you validate Kafka event-driven flows and Prisma/PostgreSQL state integrity in automated tests?",
+    ],
+    "System Design (StreamGuard)": [
+        "Design StreamGuard from scratch: how do Temporal workflows, OpenCV, Whisper, FFmpeg, and AWS EKS coordinate 34 checks reliably?",
+        "Tell me about the Next-Gen StreamGuard RFC and how you caught the InsightFace non-commercial license issue.",
+    ],
+    "Performance & Observability (k6/Datadog)": [
+        "How do you integrate k6 latency/load thresholds with Datadog and Sentry signals as automated release gates?",
+        "A p95 API regression slips into staging under load—how do you isolate whether it's DB/Prisma, Kafka lag, or service code?",
+    ],
+    "Behavioral / STAR": [
+        "Tell me about a time you pushed back on a release or mentored junior SDETs through a high-pressure quality bottleneck.",
+        "Why are you looking to move from vendor/contract roles into a direct full-time Senior/Lead SDET seat?",
+    ],
+}
+
+
+def generate_mock_question(role: str, category: str, company: str = "", llm=None) -> dict:
+    bank = MOCK_BANK.get(category, MOCK_BANK["CI/CD & Flake Control"])
+    fallback = bank[0]
+    if company:
+        fallback = f"[{company} · {role}] {fallback}"
+    if llm and getattr(llm, "name", "fake") != "fake":
+        prompt = (
+            f"You are a tough Staff/Principal SDET interviewer at {company or 'a tier-1 SaaS company'} interviewing for {role}.\n"
+            f"Category: {category}.\n"
+            f"Ask ONE sharp, realistic, non-trivial interview question tailored to a candidate with 7+ yrs in Playwright, TypeScript, Python, AWS EKS, k6, Datadog, and CI/CD quality gates."
+        )
+        try:
+            q = llm.complete(prompt, tier="cheap", purpose="mock_question").strip()
+            if q:
+                return {"question": q, "role": role, "category": category, "company": company}
+        except Exception:
+            pass
+    return {"question": fallback, "role": role, "category": category, "company": company}
+
+
+def evaluate_mock_answer(role: str, category: str, question: str, answer: str, llm=None, store: Store | None = None) -> dict:
+    import json
+
+    ans = (answer or "").strip()
+    if llm and getattr(llm, "name", "fake") != "fake" and len(ans) > 10:
+        prompt = (
+            f"Evaluate this {role} interview answer ({category}).\n"
+            f"Question: {question}\nCandidate Answer: {ans}\n"
+            'Return strict JSON: {"score": 0-100, "strengths": ["..."], "gaps": ["..."], "follow_up": "...", "improved_star": "..."}'
+        )
+        try:
+            raw = llm.complete(prompt, tier="strong", purpose="mock_eval")
+            m = re.search(r"\{.*\}", raw, re.S)
+            data = json.loads(m.group(0) if m else raw)
+            if store:
+                store.log_decision("mock_interview", category, role, f"score={data.get('score', 0)}", question[:120])
+            return data
+        except Exception:
+            pass
+
+    # Deterministic rubric fallback
+    words = len(ans.split())
+    signals = [k for k in ("playwright", "typescript", "ci", "flake", "k6", "datadog", "temporal", "eks", "metric", "%", "30", "200") if k in ans.lower()]
+    score = min(95, 35 + min(30, words // 3) + len(signals) * 7)
+    res = {
+        "score": score,
+        "strengths": [f"Referenced {s}" for s in signals[:4]] or ["Clear structure"],
+        "gaps": ["Add concrete before/after metrics (e.g., 4 days -> <30 min, 200+ runs, <0.5% flake)"] if len(signals) < 3 else ["Tie outcome to business/release velocity"],
+        "follow_up": "What trade-offs did you reject, and how would this scale 10x?",
+        "improved_star": "Situation -> Task -> Action (architecture + policy/CI gates) -> Result (quantified impact on speed, flake rate, and compliance).",
+    }
+    if store:
+        store.log_decision("mock_interview", category, role, f"score={score}", question[:120])
+    return res
