@@ -15,8 +15,8 @@ class Settings(BaseModel):
     llm_provider: str = "fake"  # fake | anthropic | gemini
     cheap_model: str = "claude-haiku-4-5"
     strong_model: str = "claude-sonnet-4-5"
-    gemini_cheap_model: str = "gemini-2.5-flash"
-    gemini_strong_model: str = "gemini-2.5-pro"
+    gemini_cheap_model: str = "gemini-flash-latest"
+    gemini_strong_model: str = "gemini-pro-latest"
     notifier: str = "console"  # console | telegram | whatsapp
     dry_run_default: bool = True
     public_base_url: str = "http://127.0.0.1:8000"
