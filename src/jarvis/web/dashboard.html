@@ -4,110 +4,144 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Orbit — Career Mission Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg:#090D14; --s1:#101722; --s2:#172132; --s3:#1E2B40; --b:#25354E;
-    --t:#EDF2FA; --m:#8DA1BD; --cy:#22D3EE; --vi:#A78BFA; --ok:#22C55E; --wa:#F59E0B; --er:#EF4444;
-    --glow: 0 0 24px rgba(34,211,238,.14);
+    --bg:#06090F; --s1:rgba(15,21,33,.88); --s2:#131B2B; --s3:#1B253A;
+    --b:rgba(255,255,255,.08); --b-hi:rgba(56,189,248,.42);
+    --t:#F1F5F9; --m:#8B9BB4; --cy:#38BDF8; --vi:#A78BFA; --ok:#34D399; --wa:#FBBF24; --er:#F87171;
+    --shadow: 0 12px 40px -12px rgba(0,0,0,.65);
   }
   [data-theme="light"] {
-    --bg:#F3F6FB; --s1:#FFFFFF; --s2:#EBF1F8; --s3:#E1E9F4; --b:#CBD7E6;
-    --t:#0F172A; --m:#475569; --cy:#0891B2; --vi:#6D28D9; --glow:none;
+    --bg:#F6F8FC; --s1:rgba(255,255,255,.92); --s2:#EDF2F9; --s3:#E2EAF5;
+    --b:rgba(15,23,42,.10); --b-hi:rgba(8,145,178,.45);
+    --t:#0F172A; --m:#475569; --cy:#0284C7; --vi:#7C3AED; --ok:#059669; --wa:#D97706; --er:#DC2626;
+    --shadow: 0 10px 30px -12px rgba(15,23,42,.12);
   }
   * { box-sizing:border-box; }
   body {
-    margin:0; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-    background: radial-gradient(ellipse 65rem 30rem at 85% -5rem, rgba(34,211,238,.09), transparent 70%), var(--bg);
-    color:var(--t); display:flex; min-height:100vh;
+    margin:0; font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    background-color:var(--bg);
+    background-image:
+      radial-gradient(ellipse 70rem 32rem at 80% -8rem, rgba(56,189,248,.11), transparent 65%),
+      radial-gradient(ellipse 45rem 24rem at 15% 100%, rgba(167,139,250,.08), transparent 65%),
+      radial-gradient(var(--b) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 24px 24px;
+    color:var(--t); display:flex; min-height:100vh; -webkit-font-smoothing:antialiased;
   }
   aside {
-    width:236px; background:var(--s1); border-right:1px solid var(--b);
-    padding:16px 12px; display:flex; flex-direction:column; gap:4px; position:sticky; top:0; height:100vh;
+    width:248px; background:var(--s1); backdrop-filter:blur(16px); border-right:1px solid var(--b);
+    padding:18px 12px; display:flex; flex-direction:column; gap:6px; position:sticky; top:0; height:100vh;
   }
-  .brand { font-weight:800; font-size:1.08rem; letter-spacing:.08em; padding:6px 10px 16px; display:flex; align-items:center; gap:10px; }
-  .brand small { display:block; font-size:.66rem; letter-spacing:.04em; color:var(--m); font-weight:500; }
-  .orb { width:11px; height:11px; border-radius:50%; background:linear-gradient(135deg,var(--cy),var(--vi)); box-shadow:0 0 12px var(--cy); animation:pulse 2.2s infinite; flex-shrink:0; }
-  @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.15);opacity:.65} }
+  .brand { font-weight:800; font-size:1.06rem; letter-spacing:.09em; padding:6px 10px 16px; display:flex; align-items:center; gap:11px; }
+  .brand small { display:block; font-size:.66rem; letter-spacing:.03em; color:var(--m); font-weight:500; margin-top:1px; }
+  .orb {
+    width:12px; height:12px; border-radius:50%;
+    background:linear-gradient(135deg,var(--cy),var(--vi));
+    box-shadow:0 0 16px var(--cy), 0 0 4px #fff; animation:pulse 2.4s infinite; flex-shrink:0;
+  }
+  @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.18);opacity:.65} }
   @media (prefers-reduced-motion:reduce){ .orb{animation:none;} }
   nav { display:flex; flex-direction:column; gap:3px; }
   nav button {
     width:100%; text-align:left; background:transparent; color:var(--m); border:1px solid transparent;
-    padding:9px 12px; border-radius:9px; cursor:pointer; font:inherit; font-size:.9rem; font-weight:500;
+    padding:9px 12px; border-radius:10px; cursor:pointer; font:inherit; font-size:.875rem; font-weight:500;
     transition:all .15s ease; display:flex; justify-content:space-between; align-items:center;
   }
   nav button:hover { background:var(--s2); color:var(--t); }
-  nav button.active { background:var(--s2); border-color:var(--b); color:var(--cy); font-weight:600; box-shadow:var(--glow); }
+  nav button.active {
+    background:linear-gradient(90deg, rgba(56,189,248,.13), rgba(167,139,250,.06));
+    border-color:var(--b-hi); color:var(--t); font-weight:600;
+  }
+  .side-foot { margin-top:auto; padding:10px; border-top:1px solid var(--b); font-size:.74rem; color:var(--m); display:flex; justify-content:space-between; align-items:center; }
   .main { flex:1; display:flex; flex-direction:column; min-width:0; }
   header {
-    display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 20px;
-    border-bottom:1px solid var(--b); background:var(--s1); position:sticky; top:0; z-index:10;
+    display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 24px;
+    border-bottom:1px solid var(--b); background:var(--s1); backdrop-filter:blur(16px);
+    position:sticky; top:0; z-index:10;
   }
-  .pill { font-size:.76rem; padding:4px 10px; border-radius:999px; border:1px solid var(--b); background:var(--s2); font-weight:600; }
-  .pill.ok { border-color:rgba(34,197,94,.45); color:var(--ok); }
-  .pill.warn { border-color:rgba(245,158,11,.55); color:var(--wa); }
-  .pill.kill { border-color:rgba(239,68,68,.6); color:var(--er); cursor:pointer; }
+  .pill { font-size:.74rem; padding:4px 10px; border-radius:999px; border:1px solid var(--b); background:var(--s2); font-weight:600; letter-spacing:.01em; }
+  .pill.ok { border-color:rgba(52,211,153,.35); color:var(--ok); background:rgba(52,211,153,.08); }
+  .pill.warn { border-color:rgba(251,191,36,.4); color:var(--wa); background:rgba(251,191,36,.08); }
+  .pill.kill { border-color:rgba(248,113,113,.45); color:var(--er); background:rgba(248,113,113,.08); cursor:pointer; }
   button,input,select,textarea {
     font:inherit; color:var(--t); background:var(--s2); border:1px solid var(--b);
-    border-radius:8px; padding:7px 11px; transition:border-color .15s;
+    border-radius:9px; padding:8px 12px; transition:all .15s ease;
   }
-  button { cursor:pointer; }
-  button:hover { border-color:var(--cy); }
-  button.primary { background:linear-gradient(135deg,var(--cy),#38bdf8); color:#042029; border-color:transparent; font-weight:700; }
-  .content { padding:20px; display:grid; gap:16px; max-width:1360px; width:100%; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:12px; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--cy); box-shadow:0 0 0 3px rgba(56,189,248,.14); }
+  button { cursor:pointer; font-weight:500; }
+  button:hover { border-color:var(--b-hi); background:var(--s3); }
+  button.primary {
+    background:linear-gradient(135deg,var(--cy),#60A5FA); color:#041824; border-color:transparent; font-weight:700;
+    box-shadow:0 4px 14px -4px rgba(56,189,248,.45);
+  }
+  button.primary:hover { filter:brightness(1.07); transform:translateY(-1px); }
+  .kbd { font-family:"JetBrains Mono",monospace; font-size:.7rem; padding:2px 6px; border-radius:6px; border:1px solid var(--b); background:var(--s3); color:var(--m); }
+  .content { padding:24px; display:grid; gap:18px; max-width:1400px; width:100%; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); gap:14px; }
   .card {
-    background:var(--s1); border:1px solid var(--b); border-radius:12px; padding:16px;
-    transition:border-color .15s, transform .15s;
+    background:var(--s1); backdrop-filter:blur(12px); border:1px solid var(--b); border-radius:14px; padding:18px;
+    box-shadow:var(--shadow); transition:border-color .15s, transform .15s;
   }
   .card.clickable { cursor:pointer; }
-  .card.clickable:hover { border-color:var(--cy); transform:translateY(-1px); }
-  .card strong.big { font-size:1.75rem; color:var(--cy); display:block; margin-bottom:2px; }
-  .card span.lbl { color:var(--m); font-size:.82rem; }
-  .mono { font-family:"JetBrains Mono",monospace; font-size:.82rem; }
-  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
+  .card.clickable:hover { border-color:var(--b-hi); transform:translateY(-2px); }
+  .card strong.big { font-size:1.95rem; font-weight:800; letter-spacing:-.03em; background:linear-gradient(135deg,var(--t),var(--cy)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; display:block; margin-bottom:3px; }
+  .card span.lbl { color:var(--m); font-size:.8rem; font-weight:500; }
+  .mono { font-family:"JetBrains Mono",monospace; font-size:.8rem; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; }
-  .chip { font-size:.75rem; padding:3px 9px; border-radius:999px; background:var(--s2); border:1px solid var(--b); }
-  .chip.hit { border-color:rgba(34,197,94,.5); color:var(--ok); }
-  .chip.miss { border-color:rgba(245,158,11,.5); color:var(--wa); }
-  table { width:100%; border-collapse:collapse; font-size:.88rem; }
-  th,td { padding:10px 12px; border-bottom:1px solid var(--b); text-align:left; }
-  th { color:var(--m); font-weight:600; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; }
-  tr.row-click { cursor:pointer; }
-  tr.row-click:hover td { background:var(--s2); }
-  .kanban { display:grid; grid-template-columns:repeat(5,minmax(205px,1fr)); gap:12px; overflow-x:auto; }
-  .col { background:var(--s1); border:1px solid var(--b); border-radius:12px; padding:10px; min-height:360px; }
+  .chip { font-size:.74rem; padding:4px 10px; border-radius:999px; background:var(--s2); border:1px solid var(--b); font-weight:500; }
+  .chip.hit { border-color:rgba(52,211,153,.38); color:var(--ok); background:rgba(52,211,153,.07); }
+  .chip.miss { border-color:rgba(251,191,36,.38); color:var(--wa); background:rgba(251,191,36,.07); }
+  .avatar {
+    width:28px; height:28px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center;
+    font-size:.72rem; font-weight:700; font-family:"JetBrains Mono",monospace;
+    background:linear-gradient(135deg,rgba(56,189,248,.18),rgba(167,139,250,.18)); border:1px solid var(--b); color:var(--cy); flex-shrink:0;
+  }
+  table { width:100%; border-collapse:collapse; font-size:.87rem; }
+  th,td { padding:11px 12px; border-bottom:1px solid var(--b); text-align:left; }
+  th { color:var(--m); font-weight:600; font-size:.74rem; text-transform:uppercase; letter-spacing:.06em; }
+  tr.row-click { cursor:pointer; transition:background .12s; }
+  tr.row-click:hover td { background:rgba(56,189,248,.05); }
+  .kanban { display:grid; grid-template-columns:repeat(5,minmax(215px,1fr)); gap:12px; overflow-x:auto; padding-bottom:6px; }
+  .col { background:var(--s1); border:1px solid var(--b); border-radius:14px; padding:12px; min-height:380px; }
   .col.over { outline:2px dashed var(--cy); }
-  .col-head { display:flex; justify-content:space-between; align-items:center; font-size:.78rem; color:var(--m); font-weight:700; letter-spacing:.05em; padding-bottom:8px; border-bottom:1px solid var(--b); }
-  .kcard { background:var(--s2); border:1px solid var(--b); border-radius:10px; padding:10px; margin-top:8px; cursor:grab; }
-  .kcard:hover { border-color:var(--cy); }
-  .funnel { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px; }
-  .fstep { background:var(--s2); border:1px solid var(--b); border-radius:10px; padding:10px; }
-  .fbar { height:6px; border-radius:99px; background:var(--s3); margin-top:8px; overflow:hidden; }
-  .fbar > div { height:100%; background:linear-gradient(90deg,var(--cy),var(--vi)); }
-  .drawer-bg { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:30; display:none; justify-content:flex-end; }
+  .col-head { display:flex; justify-content:space-between; align-items:center; font-size:.74rem; color:var(--m); font-weight:700; letter-spacing:.07em; padding-bottom:10px; border-bottom:1px solid var(--b); }
+  .kcard { background:var(--s2); border:1px solid var(--b); border-radius:11px; padding:11px; margin-top:9px; cursor:grab; transition:border-color .15s; }
+  .kcard:hover { border-color:var(--b-hi); }
+  .funnel { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:12px; }
+  .fstep { background:var(--s2); border:1px solid var(--b); border-radius:11px; padding:12px; }
+  .fbar { height:6px; border-radius:99px; background:var(--s3); margin-top:10px; overflow:hidden; }
+  .fbar > div { height:100%; background:linear-gradient(90deg,var(--cy),var(--vi)); border-radius:99px; }
+  .drawer-bg { position:fixed; inset:0; background:rgba(0,0,0,.6); backdrop-filter:blur(4px); z-index:30; display:none; justify-content:flex-end; }
   .drawer-bg.open { display:flex; }
-  .drawer { width:min(460px,100%); background:var(--s1); border-left:1px solid var(--b); height:100%; padding:20px; overflow-y:auto; display:flex; flex-direction:column; gap:14px; }
-  dialog { background:var(--s1); color:var(--t); border:1px solid var(--b); border-radius:12px; padding:18px; width:min(480px,calc(100% - 24px)); }
-  dialog::backdrop { background:rgba(0,0,0,.65); }
-  .toast { position:fixed; right:18px; bottom:18px; background:var(--s2); border:1px solid var(--cy); color:var(--t); padding:10px 14px; border-radius:10px; font-size:.86rem; z-index:40; display:none; box-shadow:var(--glow); }
-  @media (max-width:860px){ body{flex-direction:column;} aside{width:100%;height:auto;position:static;flex-direction:row;overflow-x:auto;} nav{flex-direction:row;} .funnel{grid-template-columns:1fr 1fr;} }
+  .drawer { width:min(480px,100%); background:var(--s1); backdrop-filter:blur(20px); border-left:1px solid var(--b); height:100%; padding:22px; overflow-y:auto; display:flex; flex-direction:column; gap:14px; }
+  dialog { background:var(--s1); backdrop-filter:blur(20px); color:var(--t); border:1px solid var(--b); border-radius:14px; padding:20px; width:min(500px,calc(100% - 24px)); box-shadow:var(--shadow); }
+  dialog::backdrop { background:rgba(0,0,0,.68); backdrop-filter:blur(3px); }
+  .palette-list { list-style:none; padding:0; margin:10px 0 0; display:grid; gap:4px; max-height:280px; overflow:auto; }
+  .palette-list button { width:100%; text-align:left; display:flex; justify-content:space-between; background:var(--s2); }
+  .toast { position:fixed; right:20px; bottom:20px; background:var(--s2); border:1px solid var(--cy); color:var(--t); padding:10px 16px; border-radius:11px; font-size:.85rem; z-index:40; display:none; box-shadow:var(--shadow); }
+  @media (max-width:860px){ body{flex-direction:column;} aside{width:100%;height:auto;position:static;flex-direction:row;overflow-x:auto;} nav{flex-direction:row;} .side-foot{display:none;} .funnel{grid-template-columns:1fr 1fr;} }
 </style>
 </head>
 <body>
 <aside>
   <div class="brand"><span class="orb" id="orb"></span><div>ORBIT<small>Career Mission Control</small></div></div>
   <nav id="nav">
-    <button data-p="home" class="active">Command Center</button>
-    <button data-p="approvals">Approvals <span class="mono" id="appBadge">0</span></button>
-    <button data-p="jobs">Jobs</button>
-    <button data-p="pipeline">Pipeline</button>
-    <button data-p="inbox">Inbox</button>
-    <button data-p="interviews">Interviews</button>
-    <button data-p="mock">Mock Interview</button>
-    <button data-p="analytics">Analytics &amp; Offers</button>
-    <button data-p="console">Agent Console</button>
-    <button data-p="settings">Settings &amp; Policy</button>
+    <button data-p="home" class="active"><span>Command Center</span></button>
+    <button data-p="approvals"><span>Approvals</span><span class="kbd" id="appBadge">0</span></button>
+    <button data-p="jobs"><span>Jobs</span></button>
+    <button data-p="pipeline"><span>Pipeline</span></button>
+    <button data-p="inbox"><span>Inbox</span></button>
+    <button data-p="interviews"><span>Interviews</span></button>
+    <button data-p="mock"><span>Mock Interview</span></button>
+    <button data-p="analytics"><span>Analytics &amp; Offers</span></button>
+    <button data-p="console"><span>Agent Console</span></button>
+    <button data-p="settings"><span>Settings &amp; Policy</span></button>
   </nav>
+  <div class="side-foot"><span>Ramesh Aravind</span><span class="kbd">⌘K</span></div>
 </aside>
 
 <div class="main">
@@ -115,7 +149,8 @@
     <span class="pill ok" id="statusPill">Orbit: Ready</span>
     <span class="pill warn" id="dryPill">DRY-RUN ON</span>
     <button class="pill kill" id="killBtn" type="button">STOP (Kill Switch)</button>
-    <input id="cmd" type="search" placeholder="Cmd+K: search roles, companies…" style="margin-left:auto;min-width:230px;" />
+    <input id="cmd" type="search" placeholder="Search jobs, companies… (or press ⌘K)" style="margin-left:auto;min-width:240px;" />
+    <button id="paletteBtn" type="button" title="Command Palette">⌘K</button>
     <button id="themeBtn" type="button">Theme</button>
   </header>
   <main class="content" id="view"></main>
@@ -126,7 +161,7 @@
 </div>
 
 <dialog id="addDialog">
-  <h3 style="margin:0 0 10px;">Log New Job Application</h3>
+  <h3 style="margin:0 0 12px;">Log New Job Application</h3>
   <form id="addForm" style="display:grid;gap:10px;">
     <input name="company" placeholder="Company (e.g. Postman)" required />
     <input name="role" placeholder="Role (e.g. Senior SDET)" required />
@@ -146,6 +181,14 @@
   </form>
 </dialog>
 
+<dialog id="paletteDialog">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+    <strong>Command Palette</strong><button type="button" onclick="document.getElementById('paletteDialog').close()">Esc</button>
+  </div>
+  <input id="palInput" type="search" placeholder="Type a command or page…" style="width:100%;" />
+  <ul class="palette-list" id="palList"></ul>
+</dialog>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -153,6 +196,7 @@ let S = {jobs:[],applications:[],approvals:[],threads:[],interviews:[],decisions
 let A = {sources:[],skill_gaps:[],stale:[],skip_patterns:{}};
 let page = "home";
 const $ = s => document.querySelector(s);
+const mono = c => (c||"??").replace(/[^A-Za-z]/g,"").slice(0,2).toUpperCase() || "JB";
 
 function toast(msg){
   const t = $("#toast"); t.textContent = msg; t.style.display = "block";
@@ -222,9 +266,7 @@ function openDrawer(jobId){
 function copyDM(txt){ navigator.clipboard.writeText(txt); toast("Tailored LinkedIn DM copied!"); }
 async function skipJob(id){
   await fetch(`/api/jobs/${id}/skip`, {method:"POST", body:JSON.stringify({reason:"UI skip"})});
-  $("#drawerBg").classList.remove("open");
-  toast("Skipped & recorded preference");
-  refresh();
+  $("#drawerBg").classList.remove("open"); toast("Skipped & recorded preference"); refresh();
 }
 async function pollGmail(){
   const r = await fetch("/api/gmail/poll", {method:"POST"}).then(x=>x.json());
@@ -237,9 +279,7 @@ async function runDigest(){
 async function genMockQ(){
   const role = $("#mRole").value, category = $("#mCat").value, company = $("#mComp").value;
   const r = await fetch("/api/mock/question", {method:"POST", body:JSON.stringify({role, category, company})}).then(x=>x.json());
-  $("#mQText").textContent = r.question;
-  $("#mQCard").style.display = "block";
-  $("#mEvalCard").style.display = "none";
+  $("#mQText").textContent = r.question; $("#mQCard").style.display = "block"; $("#mEvalCard").style.display = "none";
 }
 async function evalMockA(){
   const role = $("#mRole").value, category = $("#mCat").value, question = $("#mQText").textContent, answer = $("#mAns").value;
@@ -254,8 +294,7 @@ async function evalMockA(){
     <div><strong>Missing Signals</strong><div class="chips" style="margin:6px 0 10px;">${(ev.gaps||[]).map(g=>`<span class="chip miss">⚠ ${g}</span>`).join("")}</div></div>
     <div style="margin-bottom:8px;"><strong>Follow-Up Pressure Test:</strong> <span style="color:var(--cy);">${ev.follow_up||""}</span></div>
     <div><strong>Refined STAR Framing:</strong><p style="color:var(--m);margin:4px 0 0;">${ev.improved_star||""}</p></div>`;
-  $("#mEvalCard").style.display = "block";
-  toast("Mock answer evaluated");
+  $("#mEvalCard").style.display = "block"; toast("Mock answer evaluated");
 }
 
 function render(){
@@ -277,6 +316,7 @@ function render(){
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button onclick="pollGmail()">Poll Gmail</button>
           <button onclick="runDigest()">Send Digest</button>
+          <button onclick="go('mock')">Practice Mock</button>
           <button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>
         </div>
       </div>
@@ -284,7 +324,7 @@ function render(){
       <div class="grid">
         <div class="card clickable" onclick="go('approvals')"><strong class="big">${S.approvals.length}</strong><span class="lbl">Needs your decision</span></div>
         <div class="card clickable" onclick="go('jobs')"><strong class="big">${S.jobs.length}</strong><span class="lbl">Tracked jobs</span></div>
-        <div class="card clickable" onclick="go('pipeline')"><strong class="big">${S.applications.length}</strong><span class="lbl">Active applications</span></div>
+        <div class="card clickable" onclick="go('pipeline')"><strong class="big">${S.applications.length}</strong><span class="lbl">Active pipeline</span></div>
         <div class="card clickable" onclick="go('interviews')"><strong class="big">${S.interviews.length}</strong><span class="lbl">Interviews</span></div>
         <div class="card"><strong class="big mono">$${(S.cost_today||0).toFixed(4)}</strong><span class="lbl">LLM cost today</span></div>
       </div>
@@ -319,10 +359,11 @@ function render(){
         <strong>Tracked Jobs (${rows.length})</strong>
         <button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>
       </div>
-      <table><thead><tr><th>Fit</th><th>Role</th><th>Company</th><th>Location</th><th>Salary</th><th>Source</th></tr></thead><tbody>
+      <table><thead><tr><th>Fit</th><th>Company</th><th>Role</th><th>Location</th><th>Salary</th><th>Source</th></tr></thead><tbody>
       ${rows.map(j=>`<tr class="row-click" onclick="openDrawer('${j.id}')">
         <td class="mono" style="color:var(--cy);font-weight:700;">${j.score?j.score.fit:"-"}</td>
-        <td><strong>${j.title}</strong></td><td>${j.company}</td><td>${j.location}</td><td>${j.salary_text||"Undisclosed"}</td><td><span class="pill">${(j.sources||[j.source]).join(", ")}</span></td>
+        <td><div style="display:flex;align-items:center;gap:9px;"><span class="avatar">${mono(j.company)}</span><strong>${j.company}</strong></div></td>
+        <td>${j.title}</td><td>${j.location}</td><td>${j.salary_text||"Undisclosed"}</td><td><span class="pill">${(j.sources||[j.source]).join(", ")}</span></td>
       </tr>`).join("")}
     </tbody></table></div>`;
   } else if(page === "pipeline"){
@@ -332,8 +373,8 @@ function render(){
       return `<div class="col" data-s="${c}" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="dropCard(event,'${c}',this)">
         <div class="col-head"><span>${c.toUpperCase()}</span><span class="mono">${cards.length}</span></div>
         ${cards.map(a=>`<div class="kcard" draggable="true" ondragstart="event.dataTransfer.setData('id','${a.id}')">
-          <div style="font-weight:700;">${a.company}</div>
-          <div style="font-size:.82rem;color:var(--m);margin:3px 0 8px;">${a.title}</div>
+          <div style="display:flex;align-items:center;gap:8px;"><span class="avatar">${mono(a.company)}</span><strong>${a.company}</strong></div>
+          <div style="font-size:.82rem;color:var(--m);margin:6px 0 8px;">${a.title}</div>
           <select style="width:100%;font-size:.76rem;padding:4px 6px;" onchange="moveApp('${a.id}',this.value)">
             ${cols.map(st=>`<option value="${st}" ${st===a.status?'selected':''}>${st}</option>`).join("")}
           </select>
@@ -349,7 +390,7 @@ function render(){
       <div class="card">
         <div class="toolbar" style="margin-bottom:12px;">
           <strong>Mock Interview Studio (Role &amp; Category)</strong>
-          <span class="pill">Gemini-Powered</span>
+          <span class="pill ok">Gemini-Powered</span>
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
           <select id="mRole">
@@ -398,6 +439,30 @@ function render(){
   }
 }
 
+const PAL_CMDS = [
+  ["Go to Command Center", ()=>go("home")],
+  ["Go to Jobs", ()=>go("jobs")],
+  ["Go to Pipeline", ()=>go("pipeline")],
+  ["Go to Mock Interview", ()=>go("mock")],
+  ["Go to Analytics & Offers", ()=>go("analytics")],
+  ["Poll Gmail Now", pollGmail],
+  ["Send Telegram Digest", runDigest],
+  ["Toggle Dry-Run Mode", toggleDry],
+  ["Toggle Light/Dark Theme", ()=>$("#themeBtn").click()],
+];
+function openPalette(){
+  const dlg = $("#paletteDialog"), inp = $("#palInput"), ul = $("#palList");
+  const draw = () => {
+    const q = inp.value.toLowerCase();
+    ul.innerHTML = PAL_CMDS.filter(([n])=>n.toLowerCase().includes(q)).map(([n],i)=>`<li><button type="button" data-idx="${i}">${n}<span class="kbd">↵</span></button></li>`).join("");
+    ul.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+      const match = PAL_CMDS.filter(([n])=>n.toLowerCase().includes(inp.value.toLowerCase()))[Number(b.dataset.idx)];
+      dlg.close(); match?.[1]();
+    });
+  };
+  inp.value = ""; draw(); inp.oninput = draw; dlg.showModal(); inp.focus();
+}
+
 async function moveApp(id, status){
   await fetch(`/api/applications/${id}/status`, {method:"POST", body:JSON.stringify({status})});
   toast(`Moved to ${status}`); refresh();
@@ -414,6 +479,7 @@ $("#killBtn").onclick = async () => {
   await fetch("/api/kill",{method:"POST",body:JSON.stringify({killed:!S.killed})}); toast("Kill switch updated"); refresh();
 };
 $("#themeBtn").onclick = () => { document.documentElement.dataset.theme = document.documentElement.dataset.theme==="dark"?"light":"dark"; };
+$("#paletteBtn").onclick = openPalette;
 $("#nav").addEventListener("click", e => { const btn = e.target.closest("button"); if(btn?.dataset.p) go(btn.dataset.p); });
 $("#cmd").addEventListener("input", render);
 $("#drawerBg").addEventListener("click", e => { if(e.target.id === "drawerBg") e.target.classList.remove("open"); });
@@ -430,7 +496,7 @@ $("#addForm").onsubmit = async e => {
   });
   e.target.reset(); $("#addDialog").close(); toast("Job added to pipeline"); refresh();
 };
-document.addEventListener("keydown", e => { if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){ e.preventDefault(); $("#cmd").focus(); }});
+document.addEventListener("keydown", e => { if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){ e.preventDefault(); openPalette(); }});
 refresh();
 </script>
 </body>
