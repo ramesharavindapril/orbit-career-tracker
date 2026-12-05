@@ -10,3 +10,4 @@ data/*.db
 data/*.sqlite
 node_modules/
 .DS_Store
+*.egg-info/
