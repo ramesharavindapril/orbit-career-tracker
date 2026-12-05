@@ -10,9 +10,10 @@ Policy is enforced in code (outside the model); the facts sheet is the only sour
 
 ## Quick start
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-cp config/facts.example.yaml config/facts.local.yaml   # fill in, git-ignored
-.venv/bin/pytest
-.venv/bin/uvicorn jarvis.api.app:app --reload
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev]"      # installs the `jarvis` package (required for uvicorn)
+.venv/bin/pytest                        # 16 tests
+.venv/bin/uvicorn jarvis.api.app:app --reload    # dashboard at http://127.0.0.1:8000
 ```
+Real personal facts live in `config/facts.local.yaml` (git-ignored; copy from `config/facts.example.yaml`).
 Dry-run is ON by default; nothing is sent or submitted until you turn it off in Settings.

@@ -1,0 +1,20 @@
+Metadata-Version: 2.4
+Name: jarvis
+Version: 0.1.0
+Summary: Personal human-in-the-loop job-hunt agent
+Requires-Python: >=3.11
+Requires-Dist: fastapi
+Requires-Dist: uvicorn
+Requires-Dist: pydantic>=2
+Requires-Dist: pydantic-settings
+Requires-Dist: httpx
+Requires-Dist: apscheduler
+Requires-Dist: anthropic
+Requires-Dist: rapidfuzz
+Requires-Dist: beautifulsoup4
+Requires-Dist: pyyaml
+Requires-Dist: jinja2
+Requires-Dist: python-multipart
+Requires-Dist: playwright
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"
