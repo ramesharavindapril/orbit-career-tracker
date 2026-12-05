@@ -24,6 +24,9 @@ class Settings(BaseModel):
 
     @classmethod
     def load(cls) -> "Settings":
+        from dotenv import load_dotenv
+
+        load_dotenv(ROOT / ".env", override=False)  # real env vars win over the file
         s = cls()
         for field in cls.model_fields:
             env = os.environ.get("JARVIS_" + field.upper())
