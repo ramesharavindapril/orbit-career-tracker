@@ -38,3 +38,15 @@ def route_job(job: Job, score: Score, known_connections: set[str] | None = None)
         f"Portfolio: https://ramesharavindapril.github.io/sdet-portfolio/ | CI Repo: https://github.com/ramesharavindapril/playwright-ci-quality-gates"
     )
     return RouteDecision(action="direct_outreach", reason="Apply + direct hiring manager outreach", outreach_draft=draft, flags=flags)
+
+
+def flag_ghost_job(job: Job) -> list[str]:
+    """Flag potential ghost/low-signal listings before spending apply caps."""
+    flags: list[str] = []
+    if job.posted_at and job.posted_at.year < 2026:
+        flags.append("stale_listing")
+    if len((job.description or "").strip()) < 40:
+        flags.append("thin_description")
+    if not job.salary_text:
+        flags.append("salary_undisclosed")
+    return flags

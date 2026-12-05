@@ -3,136 +3,378 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Jarvis — Mission Control</title>
+<title>Orbit — Career Mission Control</title>
 <style>
-  :root { --bg:#0B0F14; --s1:#121821; --s2:#1A2230; --b:#243044; --t:#E8EEF7; --m:#8FA0B8; --cy:#22D3EE; --vi:#A78BFA; --ok:#22C55E; --wa:#F59E0B; --er:#EF4444; }
-  [data-theme="light"] { --bg:#F4F7FB; --s1:#FFFFFF; --s2:#EAF0F8; --b:#CFD9E6; --t:#0F172A; --m:#475569; --cy:#0891B2; --vi:#6D28D9; }
+  :root {
+    --bg:#090D14; --s1:#101722; --s2:#172132; --s3:#1E2B40; --b:#25354E;
+    --t:#EDF2FA; --m:#8DA1BD; --cy:#22D3EE; --vi:#A78BFA; --ok:#22C55E; --wa:#F59E0B; --er:#EF4444;
+    --glow: 0 0 24px rgba(34,211,238,.14);
+  }
+  [data-theme="light"] {
+    --bg:#F3F6FB; --s1:#FFFFFF; --s2:#EBF1F8; --s3:#E1E9F4; --b:#CBD7E6;
+    --t:#0F172A; --m:#475569; --cy:#0891B2; --vi:#6D28D9; --glow:none;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:Inter,system-ui,sans-serif; background:var(--bg); color:var(--t); display:flex; min-height:100vh; }
-  aside { width:220px; background:var(--s1); border-right:1px solid var(--b); padding:14px 10px; display:flex; flex-direction:column; gap:4px; }
-  .brand { font-weight:800; letter-spacing:.04em; padding:6px 10px 14px; display:flex; align-items:center; gap:8px; }
-  .orb { width:10px; height:10px; border-radius:50%; background:var(--cy); box-shadow:0 0 10px var(--cy); animation:pulse 2s infinite; }
-  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.45} }
+  body {
+    margin:0; font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    background: radial-gradient(ellipse 65rem 30rem at 85% -5rem, rgba(34,211,238,.09), transparent 70%), var(--bg);
+    color:var(--t); display:flex; min-height:100vh;
+  }
+  aside {
+    width:236px; background:var(--s1); border-right:1px solid var(--b);
+    padding:16px 12px; display:flex; flex-direction:column; gap:4px; position:sticky; top:0; height:100vh;
+  }
+  .brand { font-weight:800; font-size:1.08rem; letter-spacing:.08em; padding:6px 10px 16px; display:flex; align-items:center; gap:10px; }
+  .brand small { display:block; font-size:.66rem; letter-spacing:.04em; color:var(--m); font-weight:500; }
+  .orb { width:11px; height:11px; border-radius:50%; background:linear-gradient(135deg,var(--cy),var(--vi)); box-shadow:0 0 12px var(--cy); animation:pulse 2.2s infinite; flex-shrink:0; }
+  @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.15);opacity:.65} }
   @media (prefers-reduced-motion:reduce){ .orb{animation:none;} }
-  nav button { width:100%; text-align:left; background:transparent; color:var(--m); border:0; padding:9px 10px; border-radius:8px; cursor:pointer; font:inherit; }
-  nav button.active, nav button:hover { background:var(--s2); color:var(--t); }
+  nav { display:flex; flex-direction:column; gap:3px; }
+  nav button {
+    width:100%; text-align:left; background:transparent; color:var(--m); border:1px solid transparent;
+    padding:9px 12px; border-radius:9px; cursor:pointer; font:inherit; font-size:.9rem; font-weight:500;
+    transition:all .15s ease; display:flex; justify-content:space-between; align-items:center;
+  }
+  nav button:hover { background:var(--s2); color:var(--t); }
+  nav button.active { background:var(--s2); border-color:var(--b); color:var(--cy); font-weight:600; box-shadow:var(--glow); }
   .main { flex:1; display:flex; flex-direction:column; min-width:0; }
-  header { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 18px; border-bottom:1px solid var(--b); background:var(--s1); }
-  .pill { font-size:.78rem; padding:4px 10px; border-radius:999px; border:1px solid var(--b); background:var(--s2); }
-  .pill.warn { border-color:var(--wa); color:var(--wa); }
-  .pill.kill { border-color:var(--er); color:var(--er); cursor:pointer; font-weight:700; }
-  button,input,select,textarea { font:inherit; color:var(--t); background:var(--s2); border:1px solid var(--b); border-radius:8px; padding:7px 10px; }
-  button.primary { background:var(--cy); color:#042029; border-color:var(--cy); font-weight:700; cursor:pointer; }
-  .content { padding:18px; display:grid; gap:14px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
-  .card { background:var(--s1); border:1px solid var(--b); border-radius:12px; padding:14px; }
-  .card strong.big { font-size:1.6rem; color:var(--cy); display:block; }
+  header {
+    display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 20px;
+    border-bottom:1px solid var(--b); background:var(--s1); position:sticky; top:0; z-index:10;
+  }
+  .pill { font-size:.76rem; padding:4px 10px; border-radius:999px; border:1px solid var(--b); background:var(--s2); font-weight:600; }
+  .pill.ok { border-color:rgba(34,197,94,.45); color:var(--ok); }
+  .pill.warn { border-color:rgba(245,158,11,.55); color:var(--wa); }
+  .pill.kill { border-color:rgba(239,68,68,.6); color:var(--er); cursor:pointer; }
+  button,input,select,textarea {
+    font:inherit; color:var(--t); background:var(--s2); border:1px solid var(--b);
+    border-radius:8px; padding:7px 11px; transition:border-color .15s;
+  }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--cy); }
+  button.primary { background:linear-gradient(135deg,var(--cy),#38bdf8); color:#042029; border-color:transparent; font-weight:700; }
+  .content { padding:20px; display:grid; gap:16px; max-width:1360px; width:100%; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:12px; }
+  .card {
+    background:var(--s1); border:1px solid var(--b); border-radius:12px; padding:16px;
+    transition:border-color .15s, transform .15s;
+  }
+  .card.clickable { cursor:pointer; }
+  .card.clickable:hover { border-color:var(--cy); transform:translateY(-1px); }
+  .card strong.big { font-size:1.75rem; color:var(--cy); display:block; margin-bottom:2px; }
+  .card span.lbl { color:var(--m); font-size:.82rem; }
   .mono { font-family:"JetBrains Mono",monospace; font-size:.82rem; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { font-size:.75rem; padding:3px 9px; border-radius:999px; background:var(--s2); border:1px solid var(--b); }
+  .chip.hit { border-color:rgba(34,197,94,.5); color:var(--ok); }
+  .chip.miss { border-color:rgba(245,158,11,.5); color:var(--wa); }
   table { width:100%; border-collapse:collapse; font-size:.88rem; }
-  th,td { padding:9px 10px; border-bottom:1px solid var(--b); text-align:left; }
-  th { color:var(--m); }
-  .kanban { display:grid; grid-template-columns:repeat(5,minmax(180px,1fr)); gap:10px; overflow-x:auto; }
-  .col { background:var(--s1); border:1px solid var(--b); border-radius:12px; padding:10px; min-height:260px; }
-  .item { background:var(--s2); border:1px solid var(--b); border-radius:8px; padding:8px; margin-top:8px; }
-  dialog { background:var(--s1); color:var(--t); border:1px solid var(--b); border-radius:12px; padding:16px; width:min(480px,calc(100% - 24px)); }
-  @media (max-width:760px){ body{flex-direction:column;} aside{width:100%;flex-direction:row;overflow-x:auto;} nav{display:flex;gap:4px;} }
+  th,td { padding:10px 12px; border-bottom:1px solid var(--b); text-align:left; }
+  th { color:var(--m); font-weight:600; font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; }
+  tr.row-click { cursor:pointer; }
+  tr.row-click:hover td { background:var(--s2); }
+  .kanban { display:grid; grid-template-columns:repeat(5,minmax(205px,1fr)); gap:12px; overflow-x:auto; }
+  .col { background:var(--s1); border:1px solid var(--b); border-radius:12px; padding:10px; min-height:360px; }
+  .col.over { outline:2px dashed var(--cy); }
+  .col-head { display:flex; justify-content:space-between; align-items:center; font-size:.78rem; color:var(--m); font-weight:700; letter-spacing:.05em; padding-bottom:8px; border-bottom:1px solid var(--b); }
+  .kcard { background:var(--s2); border:1px solid var(--b); border-radius:10px; padding:10px; margin-top:8px; cursor:grab; }
+  .kcard:hover { border-color:var(--cy); }
+  .funnel { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px; }
+  .fstep { background:var(--s2); border:1px solid var(--b); border-radius:10px; padding:10px; }
+  .fbar { height:6px; border-radius:99px; background:var(--s3); margin-top:8px; overflow:hidden; }
+  .fbar > div { height:100%; background:linear-gradient(90deg,var(--cy),var(--vi)); }
+  .drawer-bg { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:30; display:none; justify-content:flex-end; }
+  .drawer-bg.open { display:flex; }
+  .drawer { width:min(460px,100%); background:var(--s1); border-left:1px solid var(--b); height:100%; padding:20px; overflow-y:auto; display:flex; flex-direction:column; gap:14px; }
+  dialog { background:var(--s1); color:var(--t); border:1px solid var(--b); border-radius:12px; padding:18px; width:min(480px,calc(100% - 24px)); }
+  dialog::backdrop { background:rgba(0,0,0,.65); }
+  .toast { position:fixed; right:18px; bottom:18px; background:var(--s2); border:1px solid var(--cy); color:var(--t); padding:10px 14px; border-radius:10px; font-size:.86rem; z-index:40; display:none; box-shadow:var(--glow); }
+  @media (max-width:860px){ body{flex-direction:column;} aside{width:100%;height:auto;position:static;flex-direction:row;overflow-x:auto;} nav{flex-direction:row;} .funnel{grid-template-columns:1fr 1fr;} }
 </style>
 </head>
 <body>
 <aside>
-  <div class="brand"><span class="orb" id="orb"></span>JARVIS</div>
+  <div class="brand"><span class="orb" id="orb"></span><div>ORBIT<small>Career Mission Control</small></div></div>
   <nav id="nav">
     <button data-p="home" class="active">Command Center</button>
-    <button data-p="approvals">Approvals</button>
+    <button data-p="approvals">Approvals <span class="mono" id="appBadge">0</span></button>
     <button data-p="jobs">Jobs</button>
     <button data-p="pipeline">Pipeline</button>
     <button data-p="inbox">Inbox</button>
     <button data-p="interviews">Interviews</button>
+    <button data-p="analytics">Analytics &amp; Offers</button>
     <button data-p="console">Agent Console</button>
     <button data-p="settings">Settings &amp; Policy</button>
   </nav>
 </aside>
+
 <div class="main">
   <header>
-    <span class="pill" id="statusPill">Agent: Idle</span>
+    <span class="pill ok" id="statusPill">Orbit: Ready</span>
     <span class="pill warn" id="dryPill">DRY-RUN ON</span>
     <button class="pill kill" id="killBtn" type="button">STOP (Kill Switch)</button>
-    <input id="cmd" type="search" placeholder="Cmd+K: filter or command…" style="margin-left:auto;min-width:220px;" />
+    <input id="cmd" type="search" placeholder="Cmd+K: search roles, companies…" style="margin-left:auto;min-width:230px;" />
     <button id="themeBtn" type="button">Theme</button>
   </header>
   <main class="content" id="view"></main>
 </div>
-<dialog id="drawer"></dialog>
+
+<div class="drawer-bg" id="drawerBg">
+  <div class="drawer" id="drawer"></div>
+</div>
+
+<dialog id="addDialog">
+  <h3 style="margin:0 0 10px;">Log New Job Application</h3>
+  <form id="addForm" style="display:grid;gap:10px;">
+    <input name="company" placeholder="Company (e.g. Postman)" required />
+    <input name="role" placeholder="Role (e.g. Senior SDET)" required />
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <input name="location" value="Hybrid - Bengaluru" />
+      <input name="salary_text" placeholder="Salary (e.g. 35-45 LPA)" />
+    </div>
+    <select name="source">
+      <option value="naukri">Naukri</option><option value="linkedin">LinkedIn</option>
+      <option value="instahyre">Instahyre</option><option value="company_site">Company Site</option>
+    </select>
+    <input name="url" type="url" placeholder="https://..." />
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button type="button" onclick="document.getElementById('addDialog').close()">Cancel</button>
+      <button type="submit" class="primary">Save Job</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
 <script>
 let S = {jobs:[],applications:[],approvals:[],threads:[],interviews:[],decisions:[],facts:{},integrations:{}};
+let A = {sources:[],skill_gaps:[],stale:[],skip_patterns:{}};
 let page = "home";
 const $ = s => document.querySelector(s);
 
+function toast(msg){
+  const t = $("#toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(t._tm); t._tm = setTimeout(() => t.style.display = "none", 3200);
+}
+
 async function refresh(){
-  S = await (await fetch("/api/state")).json();
+  const [st, an] = await Promise.all([
+    fetch("/api/state").then(r=>r.json()),
+    fetch("/api/analytics").then(r=>r.json()),
+  ]);
+  S = st; A = an;
+  $("#appBadge").textContent = S.approvals.length;
   $("#dryPill").textContent = S.dry_run ? "DRY-RUN ON" : "LIVE MODE";
-  $("#dryPill").className = "pill " + (S.dry_run ? "warn" : "");
+  $("#dryPill").className = "pill " + (S.dry_run ? "warn" : "ok");
   $("#killBtn").textContent = S.killed ? "KILLED (Resume)" : "STOP (Kill Switch)";
-  $("#statusPill").textContent = S.killed ? "Agent: PAUSED" : "Agent: Ready";
+  $("#statusPill").textContent = S.killed ? "Orbit: PAUSED" : "Orbit: Ready";
+  $("#statusPill").className = "pill " + (S.killed ? "kill" : "ok");
   render();
 }
+
+function go(p){
+  page = p;
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.p === p));
+  render();
+}
+
+function fitRing(score){
+  const v = Math.max(0, Math.min(100, Number(score || 0)));
+  const c = 2 * Math.PI * 22;
+  const off = c - (v / 100) * c;
+  return `<svg width="56" height="56" viewBox="0 0 56 56">
+    <circle cx="28" cy="28" r="22" fill="none" stroke="var(--b)" stroke-width="5"/>
+    <circle cx="28" cy="28" r="22" fill="none" stroke="var(--cy)" stroke-width="5" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 28 28)"/>
+    <text x="28" y="32" text-anchor="middle" fill="var(--t)" font-size="13" font-weight="700" font-family="JetBrains Mono,monospace">${v}</text>
+  </svg>`;
+}
+
+function openDrawer(jobId){
+  const j = S.jobs.find(x => x.id === jobId);
+  if(!j) return;
+  const sc = j.score || {fit:0, reason:"Unscored", matched:"[]", missing:"[]"};
+  const matched = JSON.parse(sc.matched || "[]");
+  const missing = JSON.parse(sc.missing || "[]");
+  const dm = `Hi [Name],\n\nI applied for ${j.title} at ${j.company}. I'm a Senior SDET with 7+ yrs across Playwright, TypeScript, Python, k6, and 4-layer CI/CD gates on AWS EKS (cut regression detection from 4 days to <30 min; 30-day notice).\n\nPortfolio: https://ramesharavindapril.github.io/sdet-portfolio/\nCI Repo: https://github.com/ramesharavindapril/playwright-ci-quality-gates`;
+  $("#drawer").innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span class="pill">${(j.sources||[j.source]).join(", ")}</span>
+      <button onclick="$('#drawerBg').classList.remove('open')">Close ✕</button>
+    </div>
+    <div style="display:flex;gap:14px;align-items:center;">
+      ${fitRing(sc.fit)}
+      <div><h2 style="margin:0;font-size:1.15rem;">${j.title}</h2><div style="color:var(--m)">${j.company} · ${j.location || "India"}</div></div>
+    </div>
+    <div class="card"><strong>Fit Reason</strong><div style="color:var(--m);margin-top:4px;">${sc.reason}</div></div>
+    <div><strong>Matched Skills</strong><div class="chips" style="margin-top:6px;">${matched.map(s=>`<span class="chip hit">✓ ${s}</span>`).join("") || '<span class="chip">None</span>'}</div></div>
+    <div><strong>Missing Skills</strong><div class="chips" style="margin-top:6px;">${missing.map(s=>`<span class="chip miss">✗ ${s}</span>`).join("") || '<span class="chip">None</span>'}</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="${j.url}" target="_blank"><button class="primary" type="button">Open Listing ↗</button></a>
+      <button type="button" onclick="copyDM(\`${dm.replace(/`/g,"'")}\`)">Copy Tailored DM</button>
+      <button type="button" onclick="skipJob('${j.id}')">Skip &amp; Learn</button>
+    </div>
+  `;
+  $("#drawerBg").classList.add("open");
+}
+
+function copyDM(txt){ navigator.clipboard.writeText(txt); toast("Tailored LinkedIn DM copied!"); }
+async function skipJob(id){
+  await fetch(`/api/jobs/${id}/skip`, {method:"POST", body:JSON.stringify({reason:"UI skip"})});
+  $("#drawerBg").classList.remove("open");
+  toast("Skipped & recorded preference");
+  refresh();
+}
+async function pollGmail(){
+  const r = await fetch("/api/gmail/poll", {method:"POST"}).then(x=>x.json());
+  toast(`Gmail polled: ${r.processed} new item(s)`); refresh();
+}
+async function runDigest(){
+  const r = await fetch("/api/digest/run", {method:"POST"}).then(x=>x.json());
+  toast(`Telegram digest sent (${r.sent} cards)`); refresh();
+}
+
 function render(){
   const v = $("#view");
   const q = $("#cmd").value.toLowerCase().trim();
-  if(page==="home"){
-    v.innerHTML = `<div class="grid">
-      <div class="card"><strong class="big">${S.approvals.length}</strong>Needs your decision</div>
-      <div class="card"><strong class="big">${S.jobs.length}</strong>Tracked jobs</div>
-      <div class="card"><strong class="big">${S.applications.length}</strong>Applications</div>
-      <div class="card"><strong class="big">${S.interviews.length}</strong>Interviews</div>
-      <div class="card"><strong class="big mono">$${S.cost_today.toFixed(4)}</strong>LLM cost today</div>
-    </div>
-    <div class="card"><h3>Recent Agent Decisions</h3><table><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Verdict</th><th>Reason</th></tr></thead><tbody>
-      ${S.decisions.slice(0,8).map(d=>`<tr><td class="mono">${d.at.slice(11,19)}</td><td>${d.actor}</td><td>${d.action}</td><td>${d.verdict}</td><td>${d.reason}</td></tr>`).join("")}
-    </tbody></table></div>`;
-  } else if(page==="approvals"){
+  const bySt = s => S.applications.filter(a => a.status === s).length;
+  const tot = Math.max(S.applications.length, 1);
+
+  if(page === "home"){
+    const ig = S.integrations || {};
+    v.innerHTML = `
+      <div class="card toolbar">
+        <div class="chips">
+          <span class="chip ${ig.gmail?.token_present?'hit':'miss'}">Gmail OAuth ${ig.gmail?.token_present?'✓':'Pending'}</span>
+          <span class="chip ${ig.telegram?.configured?'hit':'miss'}">Telegram @RamAravBot ${ig.telegram?.configured?'✓':'Pending'}</span>
+          <span class="chip hit">LLM: ${(ig.llm?.provider||'gemini').toUpperCase()} ✓</span>
+          <span class="chip">${S.dry_run?'Dry-Run Guard ON':'Live Apply ON'}</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button onclick="pollGmail()">Poll Gmail</button>
+          <button onclick="runDigest()">Send Digest</button>
+          <button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card clickable" onclick="go('approvals')"><strong class="big">${S.approvals.length}</strong><span class="lbl">Needs your decision</span></div>
+        <div class="card clickable" onclick="go('jobs')"><strong class="big">${S.jobs.length}</strong><span class="lbl">Tracked jobs</span></div>
+        <div class="card clickable" onclick="go('pipeline')"><strong class="big">${S.applications.length}</strong><span class="lbl">Active applications</span></div>
+        <div class="card clickable" onclick="go('interviews')"><strong class="big">${S.interviews.length}</strong><span class="lbl">Interviews</span></div>
+        <div class="card"><strong class="big mono">$${(S.cost_today||0).toFixed(4)}</strong><span class="lbl">LLM cost today</span></div>
+      </div>
+
+      <div class="card">
+        <strong>Pipeline Funnel</strong>
+        <div class="funnel">
+          ${[["Applied","applied"],["Screening","screening"],["Interview","interview"],["Offer","offer"]].map(([lbl,k])=>{
+            const c = bySt(k); const pct = Math.round(100*c/tot);
+            return `<div class="fstep"><div style="display:flex;justify-content:space-between;"><span>${lbl}</span><strong class="mono">${c}</strong></div><div class="fbar"><div style="width:${pct}%"></div></div></div>`;
+          }).join("")}
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Recent Agent Decisions</strong>
+        <table><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Verdict</th><th>Reason</th></tr></thead><tbody>
+          ${S.decisions.slice(0,8).map(d=>`<tr><td class="mono">${d.at.slice(11,19)}</td><td>${d.actor}</td><td>${d.action}</td><td><span class="pill">${d.verdict}</span></td><td>${d.reason}</td></tr>`).join("") || '<tr><td colspan="5" style="color:var(--m)">No agent decisions logged yet.</td></tr>'}
+        </tbody></table>
+      </div>`;
+  } else if(page === "approvals"){
     v.innerHTML = S.approvals.length ? S.approvals.map(a=>`<div class="card">
-      <strong>${a.kind.toUpperCase()}: ${a.subject}</strong> <span class="pill">${a.risk}</span>
+      <strong>${a.kind.toUpperCase()}: ${a.subject}</strong> <span class="pill warn">${a.risk}</span>
       <pre class="mono" style="white-space:pre-wrap">${JSON.stringify(a.payload,null,2)}</pre>
       <button class="primary" onclick="act('${a.id}','approve')">Approve</button>
       <button onclick="act('${a.id}','reject')">Reject</button>
-    </div>`).join("") : `<div class="card">No pending approvals.</div>`;
-  } else if(page==="jobs"){
+    </div>`).join("") : `<div class="card">No pending approvals right now.</div>`;
+  } else if(page === "jobs"){
     const rows = S.jobs.filter(j=>!q||(j.title+j.company+j.location).toLowerCase().includes(q));
-    v.innerHTML = `<div class="card"><table><thead><tr><th>Fit</th><th>Role</th><th>Company</th><th>Location</th><th>Source</th></tr></thead><tbody>
-      ${rows.map(j=>`<tr><td class="mono">${j.score?j.score.fit:"-"}</td><td><a href="${j.url}" target="_blank" style="color:var(--cy)">${j.title}</a></td><td>${j.company}</td><td>${j.location}</td><td>${(j.sources||[j.source]).join(", ")}</td></tr>`).join("")}
+    v.innerHTML = `<div class="card">
+      <div class="toolbar" style="margin-bottom:10px;">
+        <strong>Tracked Jobs (${rows.length})</strong>
+        <button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>
+      </div>
+      <table><thead><tr><th>Fit</th><th>Role</th><th>Company</th><th>Location</th><th>Salary</th><th>Source</th></tr></thead><tbody>
+      ${rows.map(j=>`<tr class="row-click" onclick="openDrawer('${j.id}')">
+        <td class="mono" style="color:var(--cy);font-weight:700;">${j.score?j.score.fit:"-"}</td>
+        <td><strong>${j.title}</strong></td><td>${j.company}</td><td>${j.location}</td><td>${j.salary_text||"Undisclosed"}</td><td><span class="pill">${(j.sources||[j.source]).join(", ")}</span></td>
+      </tr>`).join("")}
     </tbody></table></div>`;
-  } else if(page==="pipeline"){
+  } else if(page === "pipeline"){
     const cols=["applied","screening","interview","offer","closed"];
-    v.innerHTML = `<div class="kanban">${cols.map(c=>`<div class="col"><strong>${c.toUpperCase()}</strong>
-      ${S.applications.filter(a=>a.status===c).map(a=>`<div class="item"><div><strong>${a.company}</strong></div><div>${a.title}</div></div>`).join("")}
-    </div>`).join("")}</div>`;
-  } else if(page==="inbox"){
-    v.innerHTML = S.threads.length ? S.threads.map(t=>`<div class="card"><strong>${t.subject}</strong> <span class="pill">${t.category}</span>${t.injection_flag?'<span class="pill kill">INJECTION FLAGGED</span>':''}<p>${t.snippet}</p>${t.draft?`<pre class="mono">${t.draft}</pre>`:""}</div>`).join("") : `<div class="card">No triaged threads yet.</div>`;
-  } else if(page==="interviews"){
-    v.innerHTML = S.interviews.length ? S.interviews.map(i=>`<div class="card"><strong>${i.title} — ${i.company}</strong><div class="mono">${i.starts_at} · ${i.mode}</div></div>`).join("") : `<div class="card">No scheduled interviews yet.</div>`;
-  } else if(page==="console"){
-    v.innerHTML = `<div class="card"><h3>Live Agent Trace</h3><div id="feed" class="mono">${S.decisions.map(d=>`<div>[${d.at}] ${d.actor}.${d.action}(${d.target}) => ${d.verdict} — ${d.reason}</div>`).join("")}</div></div>`;
-  } else if(page==="settings"){
+    v.innerHTML = `<div class="kanban">${cols.map(c=>{
+      const cards = S.applications.filter(a=>a.status===c && (!q||(a.company+a.title).toLowerCase().includes(q)));
+      return `<div class="col" data-s="${c}" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="dropCard(event,'${c}',this)">
+        <div class="col-head"><span>${c.toUpperCase()}</span><span class="mono">${cards.length}</span></div>
+        ${cards.map(a=>`<div class="kcard" draggable="true" ondragstart="event.dataTransfer.setData('id','${a.id}')">
+          <div style="font-weight:700;">${a.company}</div>
+          <div style="font-size:.82rem;color:var(--m);margin:3px 0 8px;">${a.title}</div>
+          <select style="width:100%;font-size:.76rem;padding:4px 6px;" onchange="moveApp('${a.id}',this.value)">
+            ${cols.map(st=>`<option value="${st}" ${st===a.status?'selected':''}>${st}</option>`).join("")}
+          </select>
+        </div>`).join("")}
+      </div>`;
+    }).join("")}</div>`;
+  } else if(page === "inbox"){
+    v.innerHTML = S.threads.length ? S.threads.map(t=>`<div class="card"><strong>${t.subject}</strong> <span class="pill">${t.category}</span>${t.injection_flag?'<span class="pill kill">INJECTION FLAGGED</span>':''}<p>${t.snippet}</p>${t.draft?`<pre class="mono">${t.draft}</pre>`:""}</div>`).join("") : `<div class="card">No triaged recruiter emails yet. Click <strong>Poll Gmail</strong> on Command Center to check your inbox.</div>`;
+  } else if(page === "interviews"){
+    v.innerHTML = S.interviews.length ? S.interviews.map(i=>`<div class="card"><strong>${i.title} — ${i.company}</strong><div class="mono">${i.starts_at} · ${i.mode}</div></div>`).join("") : `<div class="card">No scheduled interviews yet. Interview invites detected in Gmail appear here automatically with prep packs.</div>`;
+  } else if(page === "analytics"){
+    v.innerHTML = `
+      <div class="grid">
+        <div class="card"><strong>Source Bake-Off</strong>
+          <table><thead><tr><th>Source</th><th>Found</th><th>Apps</th><th>Replies</th></tr></thead><tbody>
+          ${(A.sources||[]).map(s=>`<tr><td>${s.source}</td><td class="mono">${s.found}</td><td class="mono">${s.applications}</td><td class="mono">${s.replies}</td></tr>`).join("")}
+          </tbody></table>
+        </div>
+        <div class="card"><strong>Skill-Gap Radar</strong>
+          <div class="chips" style="margin-top:10px;">
+            ${(A.skill_gaps||[]).map(([k,n])=>`<span class="chip miss">${k} (${n})</span>`).join("") || '<span class="chip">No gaps logged yet</span>'}
+          </div>
+        </div>
+      </div>`;
+  } else if(page === "console"){
+    v.innerHTML = `<div class="card"><h3>Live Agent Trace</h3><div class="mono">${S.decisions.map(d=>`<div>[${d.at}] ${d.actor}.${d.action}(${d.target}) => ${d.verdict} — ${d.reason}</div>`).join("") || "Waiting for agent activity..."}</div></div>`;
+  } else if(page === "settings"){
     v.innerHTML = `<div class="card"><h3>Policy &amp; Integrations</h3>
       <p><button onclick="toggleDry()">Toggle Dry-Run (currently ${S.dry_run})</button></p>
-      <pre class="mono">${JSON.stringify({integrations:S.integrations,facts:S.facts},null,2)}</pre></div>`;
+      <pre class="mono" style="white-space:pre-wrap">${JSON.stringify({integrations:S.integrations,facts:S.facts},null,2)}</pre></div>`;
   }
 }
-async function act(id,a){ await fetch(`/api/approvals/${id}/${a}`,{method:"POST"}); refresh(); }
-async function toggleDry(){ await fetch("/api/dry-run",{method:"POST",body:JSON.stringify({dry_run:!S.dry_run})}); refresh(); }
+
+async function moveApp(id, status){
+  await fetch(`/api/applications/${id}/status`, {method:"POST", body:JSON.stringify({status})});
+  toast(`Moved to ${status}`); refresh();
+}
+function dropCard(e, status, col){
+  e.preventDefault(); col.classList.remove("over");
+  const id = e.dataTransfer.getData("id");
+  if(id) moveApp(id, status);
+}
+async function act(id,a){ await fetch(`/api/approvals/${id}/${a}`,{method:"POST"}); toast(`Approval ${a}d`); refresh(); }
+async function toggleDry(){ await fetch("/api/dry-run",{method:"POST",body:JSON.stringify({dry_run:!S.dry_run})}); toast("Dry-run mode updated"); refresh(); }
 $("#killBtn").onclick = async () => {
   if(!S.killed && !confirm("Activate global kill switch?")) return;
-  await fetch("/api/kill",{method:"POST",body:JSON.stringify({killed:!S.killed})}); refresh();
+  await fetch("/api/kill",{method:"POST",body:JSON.stringify({killed:!S.killed})}); toast("Kill switch updated"); refresh();
 };
 $("#themeBtn").onclick = () => { document.documentElement.dataset.theme = document.documentElement.dataset.theme==="dark"?"light":"dark"; };
-$("#nav").addEventListener("click", e => {
-  if(!e.target.dataset.p) return;
-  page = e.target.dataset.p;
-  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b===e.target));
-  render();
-});
+$("#nav").addEventListener("click", e => { const btn = e.target.closest("button"); if(btn?.dataset.p) go(btn.dataset.p); });
 $("#cmd").addEventListener("input", render);
+$("#drawerBg").addEventListener("click", e => { if(e.target.id === "drawerBg") e.target.classList.remove("open"); });
+$("#addForm").onsubmit = async e => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  await fetch("/api/jobs/add", {
+    method:"POST",
+    body: JSON.stringify({
+      company: fd.get("company"), title: fd.get("role"),
+      location: fd.get("location"), salary_text: fd.get("salary_text") || null,
+      source: fd.get("source"), url: fd.get("url") || "https://example.com",
+    }),
+  });
+  e.target.reset(); $("#addDialog").close(); toast("Job added to pipeline"); refresh();
+};
 document.addEventListener("keydown", e => { if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){ e.preventDefault(); $("#cmd").focus(); }});
 refresh();
 </script>

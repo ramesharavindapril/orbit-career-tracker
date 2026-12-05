@@ -13,7 +13,7 @@ def test_dashboard_and_api_endpoints(tmp_path):
 
     r = client.get("/")
     assert r.status_code == 200
-    assert "JARVIS" in r.text
+    assert "ORBIT" in r.text
 
     st = client.get("/api/state").json()
     assert st["dry_run"] is True

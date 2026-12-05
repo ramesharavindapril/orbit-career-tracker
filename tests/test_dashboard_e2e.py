@@ -36,11 +36,13 @@ def test_dashboard_e2e_navigation_and_kill_switch(tmp_path):
             browser = p.chromium.launch(executable_path=CHROME, headless=True)
             page = browser.new_page()
             page.goto(f"http://127.0.0.1:{port}/")
-            assert "JARVIS" in page.inner_text("aside")
+            assert "ORBIT" in page.inner_text("aside")
             page.get_by_role("button", name="Jobs").click()
             assert page.locator("table").is_visible()
             page.get_by_role("button", name="Pipeline").click()
             assert "APPLIED" in page.inner_text("#view")
+            page.get_by_role("button", name="Analytics & Offers").click()
+            assert "Source Bake-Off" in page.inner_text("#view")
             browser.close()
     finally:
         srv.should_exit = True

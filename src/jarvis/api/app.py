@@ -10,15 +10,18 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, StreamingResponse
 
 from ..agent.digest_flow import handle_inbound_command, load_last_digest, send_morning_digest
+from ..analytics import compare_offers, find_stale_applications, learn_from_skip, skill_gap_radar, source_bakeoff_stats
 from ..config import Settings
 from ..db import Store
 from ..facts import Facts, Profile
 from ..gmail import GmailClient
 from ..interviews import log_debrief
 from ..llm import get_llm
+from ..models import Job
 from ..notify import ConsoleNotifier, TelegramNotifier, verify_meta_signature
 from ..policy import PolicyEngine
 from ..scheduler import build_scheduler
+from ..scoring import score_rules
 from ..sources import parse_alert_email
 from ..triage import process_recruiter_email
 
@@ -95,7 +98,7 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             sched.shutdown(wait=False)
 
     app = FastAPI(
-        title="Jarvis — Personal Job-Hunt Agent",
+        title="Orbit — Career Mission Control",
         telemetry={"tracing": False, "logs": False, "metrics": False},
         lifespan=lifespan,
     )
@@ -145,6 +148,48 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
     def trigger_gmail_poll():
         processed = poll_gmail_cycle()
         return {"ok": True, "processed": processed}
+
+    @app.get("/api/analytics")
+    def analytics():
+        return {
+            "sources": source_bakeoff_stats(db),
+            "skill_gaps": skill_gap_radar(db, limit=8),
+            "stale": find_stale_applications(db, days=7),
+            "skip_patterns": json.loads(db.kv_get("skip_patterns") or "{}"),
+        }
+
+    @app.post("/api/offers/compare")
+    async def offers_compare(request: Request):
+        body = await request.json()
+        return {"ranked": compare_offers(body.get("offers", []))}
+
+    @app.post("/api/jobs/add")
+    async def add_job(request: Request):
+        body = await request.json()
+        j = Job(
+            title=body["title"],
+            company=body["company"],
+            location=body.get("location", "Bengaluru"),
+            url=body.get("url", "https://example.com"),
+            source=body.get("source", "manual"),
+            salary_text=body.get("salary_text"),
+            description=body.get("description", ""),
+        )
+        db.upsert_job(j)
+        db.save_score(score_rules(j, profile))
+        if body.get("applied", True) and not db.has_application(j.id):
+            db.create_application(j.id, "B", "v3", j.source, dry_run=False, status=body.get("status", "applied"))
+        return {"ok": True, "id": j.id}
+
+    @app.post("/api/jobs/{job_id}/skip")
+    async def skip_job(job_id: str, request: Request):
+        body = await request.json() if await request.body() else {}
+        j = db.get_job(job_id)
+        if not j:
+            raise HTTPException(404, "job not found")
+        patterns = learn_from_skip(j.company, j.title, body.get("reason", "skipped"), db)
+        db.log_decision("owner", "skip", job_id, "skipped", body.get("reason", "UI skip"))
+        return {"ok": True, "patterns": patterns}
 
     @app.post("/api/kill")
     async def toggle_kill(request: Request):
