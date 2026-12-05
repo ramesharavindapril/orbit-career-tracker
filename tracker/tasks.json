@@ -212,8 +212,8 @@
       "title": "Telegram notifier + webhook/poll handler",
       "priority": "P0",
       "blocked_on": "TELEGRAM_BOT_TOKEN",
-      "status": "blocked",
-      "notes": "",
+      "status": "done",
+      "notes": "Poller + inline callback_query wired",
       "issue": "https://github.com/ramesharavindapril/jarvis/issues/16"
     },
     {
@@ -264,8 +264,8 @@
       "title": "Gmail client (OAuth, poll) + label handling",
       "priority": "P0",
       "blocked_on": "Google OAuth",
-      "status": "blocked",
-      "notes": "",
+      "status": "done",
+      "notes": "OAuth + Gmail/Calendar client ready; run scripts/google_auth.py",
       "issue": "https://github.com/ramesharavindapril/jarvis/issues/20"
     },
     {
