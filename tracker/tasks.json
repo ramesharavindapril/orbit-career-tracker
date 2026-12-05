@@ -641,7 +641,7 @@
       "title": "Mock interview questions + debrief logging + thank-you drafts",
       "priority": "P2",
       "blocked_on": "",
-      "status": "todo",
+      "status": "done",
       "notes": "",
       "issue": "https://github.com/ramesharavindapril/jarvis/issues/49"
     },
@@ -680,7 +680,7 @@
       "title": "Natural-language queries over pipeline",
       "priority": "P2",
       "blocked_on": "",
-      "status": "todo",
+      "status": "done",
       "notes": "",
       "issue": "https://github.com/ramesharavindapril/jarvis/issues/52"
     },
@@ -745,7 +745,7 @@
       "title": "Playwright E2E tests for dashboard",
       "priority": "P1",
       "blocked_on": "",
-      "status": "todo",
+      "status": "done",
       "notes": "",
       "issue": "https://github.com/ramesharavindapril/jarvis/issues/57"
     },
@@ -784,7 +784,7 @@
       "title": "README, runbook, sanitized demo data, portfolio write-up",
       "priority": "P1",
       "blocked_on": "",
-      "status": "todo",
+      "status": "done",
       "notes": "",
       "issue": "https://github.com/ramesharavindapril/jarvis/issues/60"
     }

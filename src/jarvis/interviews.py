@@ -59,3 +59,20 @@ def generate_prep_pack(interview_id: str, company: str, title: str, store: Store
 
 def log_debrief(interview_id: str, notes: str, store: Store) -> None:
     store.x("INSERT INTO debriefs(interview_id,text,created_at) VALUES(?,?,?)", (interview_id, notes, now()))
+
+
+def generate_mock_questions(title: str, company: str) -> list[str]:
+    return [
+        f"For {title} at {company}: Walk through how you designed the 4-layer CI/CD quality gates and cut flake rate from ~10%+ to <0.5%.",
+        "How did you architect StreamGuard on Temporal + AWS EKS so 34 video QA checks run reliably without blocking releases?",
+        "Show how you structure Playwright fixtures, TypeScript types, and OpenAPI contract checks to catch regressions before staging.",
+    ]
+
+
+def generate_thank_you_draft(company: str, interviewer: str = "Team", role: str = "Senior SDET") -> str:
+    return (
+        f"Hi {interviewer},\n\n"
+        f"Thank you for taking the time to speak with me today about the {role} role at {company}. "
+        "I enjoyed discussing your quality engineering roadmap and CI/CD architecture, and I'm excited about the opportunity to contribute.\n\n"
+        "Best regards,\nRamesh Aravind"
+    )

@@ -128,5 +128,8 @@ def handle_inbound_command(
         notifier.send(OutgoingMessage(text=reply))
         return reply
 
-    notifier.send(OutgoingMessage(text="Commands: status, pending, apply 1,3, skip 2, details 1, STOP"))
-    return "help"
+    from ..nl_query import answer_pipeline_query
+
+    reply = answer_pipeline_query(cmd.raw, store)
+    notifier.send(OutgoingMessage(text=reply))
+    return reply

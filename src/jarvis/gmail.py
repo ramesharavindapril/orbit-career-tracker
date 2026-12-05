@@ -74,8 +74,19 @@ class GmailClient:
             return creds
         if not interactive or not self.credentials_path.exists():
             return None
+        import json
+        from urllib.parse import urlparse
+
+        raw_cfg = json.loads(self.credentials_path.read_text())
+        port = 0
+        if "web" in raw_cfg:
+            uris = raw_cfg["web"].get("redirect_uris") or []
+            if uris:
+                port = urlparse(uris[0]).port or 8085
+            else:
+                port = 8085
         flow = InstalledAppFlow.from_client_secrets_file(str(self.credentials_path), SCOPES)
-        creds = flow.run_local_server(port=0)
+        creds = flow.run_local_server(port=port)
         self.token_path.parent.mkdir(parents=True, exist_ok=True)
         self.token_path.write_text(creds.to_json())
         return creds
