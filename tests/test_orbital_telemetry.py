@@ -53,7 +53,17 @@ def test_orbit_map_rings_sim_and_list_view_parity(tmp_path):
             page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
             page.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
 
-            # Verify dot counts per stage & dry-run separation on SIM ring
+            # Verify List View Default on load (4 rows: 3 real + 1 SIM)
+            rows = page.locator(".orbit-hero table tbody tr")
+            assert rows.count() == 4
+            assert "SIM" in page.locator(".orbit-hero table").inner_text()
+
+            # Verify mission clock & KILL SWITCH label
+            assert "IST " in page.locator("#missionClock").inner_text()
+            assert "KILL SWITCH" in page.locator("#killBtn").inner_text()
+
+            # Toggle Orbit Map view and verify dot counts per stage & SIM ring
+            page.click("#orbitListToggle")
             assert page.locator('.orbit-dot[data-stage="applied"][data-dry-run="0"]').count() == 1
             assert page.locator('.orbit-dot[data-stage="screening"][data-dry-run="0"]').count() == 1
             assert page.locator('.orbit-dot[data-stage="interview"][data-dry-run="0"]').count() == 1
@@ -64,16 +74,6 @@ def test_orbit_map_rings_sim_and_list_view_parity(tmp_path):
             dots = page.locator(".orbit-dot")
             for i in range(dots.count()):
                 assert dots.nth(i).get_attribute("aria-label")
-
-            # Verify mission clock & KILL SWITCH label
-            assert "IST " in page.locator("#missionClock").inner_text()
-            assert "KILL SWITCH" in page.locator("#killBtn").inner_text()
-
-            # Toggle List view and verify parity (4 rows: 3 real + 1 SIM)
-            page.click("#orbitListToggle")
-            rows = page.locator(".orbit-hero table tbody tr")
-            assert rows.count() == 4
-            assert "SIM" in page.locator(".orbit-hero table").inner_text()
             assert not errs
             browser.close()
     finally:

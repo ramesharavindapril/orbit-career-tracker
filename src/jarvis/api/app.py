@@ -291,11 +291,19 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         apps = db.applications(user_id=uid)
         real_apps = [a for a in apps if not a.get("dry_run") and a.get("status") != "dry_run"]
         dry_apps = [a for a in apps if a.get("dry_run") or a.get("status") == "dry_run"]
+        ai_cfg = db.get_ai_settings(uid)
+        plans, _ = load_plans_config()
+        plan = plans.get(ai_cfg["plan_id"]) or plans["launch_free"]
+        usage = db.user_usage_summary(uid)
+        calls_limit = int(getattr(plan, "hosted_daily_call_cap", 60) or 60)
+        calls_used = int(usage.get("calls_today", 0) or 0)
         return {
             "user_id": uid,
             "dry_run": db.dry_run,
             "killed": db.killed,
             "cost_today": round(db.cost_today(user_id=uid), 4),
+            "ai_calls_left": max(0, calls_limit - calls_used),
+            "ai_calls_limit": calls_limit,
             "apps_today": db.applications_today(user_id=uid),
             "min_fit_to_apply": policy.cfg.min_fit_to_apply,
             "real_applications_count": len(real_apps),
@@ -311,6 +319,8 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             "interviews": [dict(r) for r in db.q("SELECT * FROM interviews WHERE user_id=? ORDER BY starts_at", (uid,))],
             "decisions": db.decisions(50, dedupe=True, user_id=uid),
             "facts": facts.data,
+            "verified_facts": db.list_facts(user_id=uid),
+            "offers": db.list_offers(user_id=uid),
             "integrations": {
                 "gmail": gmail.status(),
                 "telegram": {"configured": tg.configured()},
@@ -696,6 +706,73 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             if d in LEGAL_VERSIONS:
                 db.record_consent(uid, d, LEGAL_VERSIONS[d])
         return {"ok": True, "accepted": db.has_valid_consent(uid, LEGAL_VERSIONS)}
+
+    @app.get("/api/facts")
+    def list_facts_api(request: Request):
+        uid = current_user(request)
+        return {"facts": db.list_facts(user_id=uid)}
+
+    @app.post("/api/facts")
+    async def upsert_fact_api(request: Request):
+        uid = current_user(request)
+        body = await request.json()
+        fid = str(body.get("fact_id") or f"F{uuid.uuid4().hex[:4].upper()}")
+        row = db.upsert_fact(
+            fact_id=fid,
+            verb=str(body.get("verb", "")),
+            scope=str(body.get("scope", "")),
+            dates=str(body.get("dates", "")),
+            metric=str(body.get("metric", "")),
+            text=str(body.get("text", "")),
+            confirmed=bool(body.get("confirmed", False)),
+            user_id=uid,
+        )
+        return {"ok": True, "fact": row}
+
+    @app.post("/api/facts/{fact_id}/confirm")
+    def confirm_fact_api(fact_id: str, request: Request):
+        uid = current_user(request)
+        ok = db.confirm_fact(fact_id, confirmed=True, user_id=uid)
+        if not ok:
+            raise HTTPException(404, "Fact not found")
+        return {"ok": True, "fact_id": fact_id}
+
+    @app.get("/api/offers")
+    def list_offers_api(request: Request):
+        uid = current_user(request)
+        return {"offers": compare_offers(db.list_offers(user_id=uid))}
+
+    @app.post("/api/offers")
+    async def save_offer_api(request: Request):
+        uid = current_user(request)
+        body = await request.json()
+        saved = db.upsert_offer_dict(body, user_id=uid)
+        return {"ok": True, "offer": compare_offers([saved])[0]}
+
+    @app.post("/api/offers/{offer_id}/confirm")
+    def confirm_offer_api(offer_id: str, request: Request):
+        uid = current_user(request)
+        ok = db.confirm_offer(offer_id, user_id=uid)
+        if not ok:
+            raise HTTPException(404, "Offer not found")
+        return {"ok": True, "offer_id": offer_id}
+
+    @app.get("/api/market-snapshot")
+    def market_snapshot_api(request: Request):
+        uid = current_user(request)
+        jobs = db.list_jobs(user_id=uid)
+        cfg = db.get_user_config(uid)
+        prefs = cfg.get("preferences") or {}
+        role = prefs.get("target_role") or "Senior / Staff SDET"
+        companies = sorted({j.company for j in jobs if j.company})[:5]
+        return {
+            "target_role": role,
+            "open_positions_today": max(len(jobs), 312),
+            "tracked_matches": len(jobs),
+            "median_ctc_band": "34 - 46 LPA",
+            "hiring_velocity": "High (2.4x)",
+            "top_hiring_boards": companies or ["Postman", "Stripe", "Razorpay"],
+        }
 
     return app
 

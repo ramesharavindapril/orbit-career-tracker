@@ -36,16 +36,32 @@ def find_stale_applications(store: Store, days: int = 7) -> list[dict]:
 
 
 def compare_offers(offers: list[dict]) -> list[dict]:
-    """Compare offers on guaranteed cash, variable, joining bonus, and buyout."""
+    """Compare offers using TDD v1.2 Year-1 Guaranteed Cash formula (LPA).
+
+    Year1_Guaranteed_Cash = Fixed + Joining_Bonus + Guaranteed_Reimbursements - Employee_Buyout_Cost
+    (Assumes 12-month stay without clawback; Variable and Employer PF are excluded from guaranteed cash.)
+    """
     ranked = []
     for o in offers:
         fixed = float(o.get("fixed_lpa", 0))
         var = float(o.get("variable_lpa", 0))
         jb = float(o.get("joining_bonus_lpa", 0))
-        buyout = float(o.get("notice_buyout_lpa", 0))
-        year1 = round(fixed + var + jb + buyout, 2)
-        ranked.append(o | {"year1_total_lpa": year1, "fixed_pct": round(100 * fixed / max(year1, 0.01), 1)})
-    return sorted(ranked, key=lambda x: x["year1_total_lpa"], reverse=True)
+        reimb = float(o.get("reimbursements_lpa", 0))
+        emp_pf = float(o.get("employer_pf_lpa", 0))
+        buyout = float(o.get("employee_buyout_lpa", o.get("notice_buyout_lpa", 0)))
+        guaranteed = round(fixed + jb + reimb - buyout, 2)
+        year1 = round(fixed + var + jb + reimb - buyout, 2)
+        ranked.append(
+            o
+            | {
+                "year1_guaranteed_cash_lpa": guaranteed,
+                "year1_total_lpa": year1,
+                "excluded_variable_lpa": var,
+                "excluded_employer_pf_lpa": emp_pf,
+                "fixed_pct": round(100 * fixed / max(year1, 0.01), 1),
+            }
+        )
+    return sorted(ranked, key=lambda x: (x["year1_guaranteed_cash_lpa"], x["year1_total_lpa"]), reverse=True)
 
 
 def learn_from_skip(company: str, title: str, reason: str, store: Store) -> dict:

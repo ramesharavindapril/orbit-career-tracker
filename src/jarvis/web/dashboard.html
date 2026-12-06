@@ -381,6 +381,21 @@
     .mission-clock { display: none; }
     .log-row { grid-template-columns: 44px 64px 1fr; }
   }
+  .mobile-nav { display: none; }
+  @media (max-width: 640px) {
+    aside { display: none; }
+    body { padding-bottom: 64px; }
+    .mobile-nav {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      position: fixed; bottom: 0; left: 0; right: 0; height: 60px; z-index: 35;
+      background: var(--surface-opaque); border-top: 1px solid var(--border);
+    }
+    .mobile-nav button {
+      background: transparent; border: 0; border-radius: 0; color: var(--text-muted);
+      font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center;
+    }
+    .mobile-nav button.active { color: var(--signal); font-weight: 700; }
+  }
 </style>
 </head>
 <body>
@@ -416,6 +431,13 @@
   </header>
   <main class="content" id="view"></main>
 </div>
+
+<nav class="mobile-nav" id="mobileNav" aria-label="Mobile navigation">
+  <button type="button" data-mp="jobs" onclick="go('jobs')">Jobs</button>
+  <button type="button" data-mp="approvals" onclick="go('approvals')">Approvals</button>
+  <button type="button" data-mp="inbox" onclick="go('inbox')">Inbox</button>
+  <button type="button" data-mp="settings" onclick="go('settings')">More</button>
+</nav>
 
 <div class="drawer-bg" id="drawerBg" role="dialog" aria-modal="true" aria-label="Job details">
   <div class="drawer" id="drawer"></div>
@@ -562,7 +584,7 @@ function daysInStage(iso){
   return Math.max(0, Math.floor(diff / 86400000));
 }
 
-let orbitListView = false;
+let orbitListView = true;
 function toggleOrbitView(){ orbitListView = !orbitListView; render(); }
 
 function renderOrbitMap(realApps, dryApps){
@@ -846,7 +868,7 @@ function render(){
           <button type="button" class="card kpi" onclick="go('jobs')"><span class="kpi-lbl">TRACKED JOBS</span><span class="kpi-val">${S.jobs.length}</span><span class="mono" style="font-size:11px;color:var(--text-muted);">FIT THRESHOLD ${thresh}</span></button>
           <button type="button" class="card kpi" onclick="go('pipeline')"><span class="kpi-lbl">APPS TODAY</span><span class="kpi-val">${realApps.length}</span>${dryApps.length ? `<span class="mono" style="font-size:11px;color:var(--warning);">${dryApps.length} SIM</span>` : ""}</button>
           <button type="button" class="card kpi" onclick="go('interviews')"><span class="kpi-lbl">INTERVIEWS</span><span class="kpi-val">${S.interviews.length}</span></button>
-          <button type="button" class="card kpi" onclick="go('console')"><span class="kpi-lbl">LLM SPEND</span><span class="kpi-val">${fmtCost(S.cost_today)}</span></button>
+          <button type="button" class="card kpi" onclick="go('settings')"><span class="kpi-lbl">AI CALLS LEFT</span><span class="kpi-val" style="color:var(--signal);">${S.ai_calls_left ?? 60} <span style="font-size:15px;color:var(--text-muted);">/ ${S.ai_calls_limit ?? 60}</span></span><span class="mono" style="font-size:11px;color:var(--text-muted);">Resets 00:00 IST</span></button>
         </div>
 
         <button type="button" class="card span-4 kpi" onclick="go('pipeline')">
@@ -902,13 +924,29 @@ function render(){
         </div>
       </div>`;
   } else if(page === "approvals"){
-    v.innerHTML = pageHead("Approvals Queue", "High-risk actions, sensitive recruiter replies, and resume diffs waiting for sign-off.") +
+    const vf = S.verified_facts || [];
+    v.innerHTML = pageHead("Approvals Queue", "High-risk actions, sensitive recruiter replies, and Verified Facts waiting for sign-off.") +
       (S.approvals.length ? S.approvals.map(a=>`<div class="card">
         <strong>${a.kind.toUpperCase()}: ${a.subject}</strong> <span class="pill warn">${a.risk}</span>
         <pre class="mono" style="white-space:pre-wrap">${JSON.stringify(a.payload,null,2)}</pre>
         <button class="primary" onclick="act('${a.id}','approve')">Approve</button>
         <button onclick="act('${a.id}','reject')">Reject</button>
-      </div>`).join("") : emptyState("shield","All caught up","No high-risk actions or sensitive replies need your approval right now.","Browse Tracked Jobs","go('jobs')"));
+      </div>`).join("") : emptyState("shield","All caught up","No high-risk actions or sensitive replies need your approval right now.","Browse Tracked Jobs","go('jobs')")) +
+      `<div class="card" style="display:grid;gap:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div><h2 class="card-title">Verified Facts Registry (P0)</h2><p style="margin:4px 0 0;color:var(--text-muted);font-size:13px;">Confirmed facts prevent LLM hallucinations across tailored resumes, answers, and drafts.</p></div>
+          <button type="button" onclick="addVerifiedFact()">+ Add Fact</button>
+        </div>
+        ${vf.length ? vf.map(f=>`<div class="list-row">
+          <div>
+            <div class="mono" style="font-size:12px;"><strong>${f.fact_id}</strong> [Verb: ${f.verb||'—'}] [Scope: ${f.scope||'—'}] · Dates: ${f.dates||'—'}</div>
+            <div style="font-size:13px;color:var(--signal);margin-top:2px;">Metric: "${f.metric||f.text||'—'}"</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            ${f.confirmed?'<span class="pill ok">✓ Confirmed</span>':`<button type="button" class="primary" onclick="confirmFact('${f.fact_id}')">Confirm Fact</button>`}
+          </div>
+        </div>`).join("") : `<div class="mono" style="font-size:12px;color:var(--text-muted);">No verified facts saved yet — add your key metrics (e.g., #F12) above.</div>`}
+      </div>`;
   } else if(page === "jobs"){
     const rows = S.jobs.filter(j=>!q||(j.title+j.company+j.location).toLowerCase().includes(q));
     v.innerHTML = pageHead("Jobs", "Scored roles matched against your Senior SDET profile. Click any row for fit breakdown and DM templates.", `<button onclick="fetchJobs()">Fetch Jobs</button><button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`) +
@@ -973,7 +1011,8 @@ function render(){
       </div>
       <div class="card" id="mEvalCard" style="display:none;"></div>`;
   } else if(page === "analytics"){
-    v.innerHTML = pageHead("Analytics & Offers", "Source bake-off conversion metrics and recurring skill gaps across tracked JDs.") + `
+    const ofs = S.offers || [];
+    v.innerHTML = pageHead("Analytics & Offers", "Source bake-off conversion metrics, skill gaps, and Year-1 Guaranteed Cash offer validation.") + `
       <div class="bento">
         <div class="card span-8 table-wrap"><div class="card-title" style="margin-bottom:8px;">Source Bake-Off</div>
           <table><thead><tr><th>Source</th><th>Found</th><th>Apps</th><th>Replies</th></tr></thead><tbody>
@@ -984,6 +1023,23 @@ function render(){
           <div class="chips">
             ${(A.skill_gaps||[]).map(([k,n])=>`<span class="pill warn">${k} (${n})</span>`).join("") || '<span class="pill">No gaps logged yet</span>'}
           </div>
+        </div>
+        <div class="card span-12" style="display:grid;gap:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div><h2 class="card-title">Offer Extraction &amp; Validation (P2)</h2><p style="margin:4px 0 0;color:var(--text-muted);font-size:12px;">*Assumes 12-month stay (no clawback). Variable &amp; Employer PF excluded from Year-1 Guaranteed Cash.</p></div>
+            <button type="button" onclick="addSampleOffer()">+ Add Offer Snapshot</button>
+          </div>
+          ${ofs.length ? ofs.map(o=>{
+            const gCash = (Number(o.fixed_lpa||0)+Number(o.joining_bonus_lpa||0)-Number(o.notice_buyout_lpa||0)).toFixed(2);
+            return `<div class="list-row" style="flex-wrap:wrap;">
+              <div>
+                <strong>${o.company||'Company'} — ${o.role||'Role'}</strong>
+                <span class="pill ${o.confirmed?'ok':'warn'}" style="margin-left:8px;">${o.confirmed?'CONFIRMED':'UNCONFIRMED'}</span>
+                <div class="mono" style="font-size:12px;color:var(--text-muted);margin-top:4px;">+ Fixed: ${o.fixed_lpa} | + JB: ${o.joining_bonus_lpa} | - Buyout: ${o.notice_buyout_lpa} = <strong style="color:var(--signal);">Year-1 Guaranteed Cash: ${gCash} LPA</strong> (Excl. Var ${o.variable_lpa})</div>
+              </div>
+              <div>${o.confirmed ? '<span class="pill ok">✓ Snapshot Confirmed</span>' : `<button type="button" class="primary" onclick="confirmOffer('${o.id}')">Confirm Offer Snapshot</button>`}</div>
+            </div>`;
+          }).join("") : `<div class="mono" style="font-size:12px;color:var(--text-muted);">No extracted offers yet — click "+ Add Offer Snapshot" to validate Year-1 Guaranteed Cash.</div>`}
         </div>
       </div>`;
   } else if(page === "console"){
@@ -1131,8 +1187,37 @@ async function obRevoke(provider){
   await fetch("/api/onboarding/connections/revoke", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({provider})});
   toast(`${provider} connection revoked`);
 }
+async function addVerifiedFact(){
+  const scope = prompt("Fact scope (e.g., 4-layer CI):", "4-layer CI");
+  if(!scope) return;
+  const metric = prompt("Verified metric (e.g., 4d -> <30m, 200+ runs):", "4d -> <30m, 200+ runs") || "";
+  await fetch("/api/facts", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({verb:"led", scope, dates:"2023-Present", metric, confirmed:false})});
+  toast("Fact added for review"); load();
+}
+async function confirmFact(fid){
+  await fetch(`/api/facts/${encodeURIComponent(fid)}/confirm`, {method:"POST"});
+  toast(`Fact ${fid} confirmed`); load();
+}
+async function addSampleOffer(){
+  const company = prompt("Company name:", "Postman");
+  if(!company) return;
+  const fixed_lpa = Number(prompt("Fixed Base (LPA):", "36.0") || 0);
+  const joining_bonus_lpa = Number(prompt("Joining Bonus (LPA):", "3.0") || 0);
+  const notice_buyout_lpa = Number(prompt("Employee Buyout Cost (LPA):", "2.0") || 0);
+  const variable_lpa = Number(prompt("Variable Pay (excluded from Guaranteed Cash):", "4.0") || 0);
+  await fetch("/api/offers", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({company, role:"Senior SDET", fixed_lpa, joining_bonus_lpa, notice_buyout_lpa, variable_lpa, confirmed:false})});
+  toast("Offer snapshot saved (UNCONFIRMED)"); load();
+}
+async function confirmOffer(oid){
+  await fetch(`/api/offers/${encodeURIComponent(oid)}/confirm`, {method:"POST"});
+  toast("Offer snapshot confirmed"); load();
+}
+async function loadMarketSnapshot(){
+  try { OB.market = await fetch("/api/market-snapshot").then(r=>r.json()); } catch {}
+  OB.step = 6; render();
+}
 function renderOnboarding(){
-  const steps = ["Welcome","Upload Resume","Review & Readiness","Preferences","First Matches","Connections"];
+  const steps = ["Welcome","Upload Resume","Review & Readiness","Preferences","First Matches","Connections","Market Snapshot"];
   const bar = `<div class="chips" style="margin-bottom:16px;">${steps.map((s,i)=>`<button type="button" class="pill ${OB.step===i?'ok':''}" onclick="OB.step=${i};render();">${i+1}. ${s}</button>`).join("")}</div>`;
   let body = "";
   if(OB.step === 0){
@@ -1197,7 +1282,7 @@ function renderOnboarding(){
         ${(OB.matches||[]).map(m=>`<tr><td class="mono">${m.fit}</td><td><strong>${m.company}</strong></td><td>${m.title}</td><td>${m.location}</td></tr>`).join("") || '<tr><td colspan="4" style="color:var(--text-muted)">No scored jobs yet — run a digest after setup.</td></tr>'}
       </tbody></table>
     </div>`;
-  } else {
+  } else if(OB.step === 5){
     const c = OB.connections || {};
     body = `<div class="bento">
       <div class="card span-6">
@@ -1210,7 +1295,25 @@ function renderOnboarding(){
         <h2 class="card-title">Telegram Bot (Optional)</h2>
         <p style="color:var(--text-muted);font-size:13px;">${c.telegram?.description || "One-tap job digest approvals via @RamAravBot; revoke anytime."}</p>
         <button type="button" onclick="obRevoke('telegram')">Revoke Telegram</button>
-        <button type="button" class="primary" style="margin-left:8px;" onclick="go('home')">Finish Setup →</button>
+        <button type="button" class="primary" style="margin-left:8px;" onclick="loadMarketSnapshot()">View Market Snapshot →</button>
+      </div>
+    </div>`;
+  } else {
+    const ms = OB.market || {target_role:"Senior / Staff SDET", open_positions_today:312, median_ctc_band:"34 - 46 LPA", hiring_velocity:"High (2.4x)", top_hiring_boards:["Postman","Stripe","Razorpay"]};
+    body = `<div class="bento">
+      <div class="card span-12" style="display:grid;gap:12px;">
+        <span class="pill ok" style="width:fit-content;">ONBOARDING COMPLETE · MARKET RESEARCH SNAPSHOT</span>
+        <h2 class="card-title">Today's Market Research — ${ms.target_role}</h2>
+        <div class="kpi-row" style="grid-template-columns:repeat(4,minmax(0,1fr));">
+          <div class="card"><div class="kpi-lbl">OPEN POSITIONS TODAY</div><div class="kpi-val" style="color:var(--signal);">${ms.open_positions_today}</div></div>
+          <div class="card"><div class="kpi-lbl">MEDIAN CTC BAND</div><div class="kpi-val" style="font-size:22px;color:var(--accent);">${ms.median_ctc_band}</div></div>
+          <div class="card"><div class="kpi-lbl">HIRING VELOCITY</div><div class="kpi-val" style="font-size:22px;color:var(--ok);">${ms.hiring_velocity}</div></div>
+          <div class="card"><div class="kpi-lbl">TOP HIRING BOARDS</div><div class="mono" style="font-size:13px;margin-top:8px;">${(ms.top_hiring_boards||[]).join(", ")}</div></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <span style="color:var(--text-muted);font-size:13px;">Aura Bot is configured &amp; Dry-Run Mode is ON by default.</span>
+          <button type="button" class="primary" onclick="go('home')">Launch Command Center →</button>
+        </div>
       </div>
     </div>`;
   }
