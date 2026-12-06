@@ -21,7 +21,7 @@ def test_nl_query_and_mock_interview_helpers():
     store.create_application(j.id, "A", "v3", "naukri", dry_run=False, status="applied")
 
     ans = handle_inbound_command("how many applications?", [], {}, store, policy, notifier)
-    assert "1 total applications" in ans
+    assert "1 applied" in ans
     assert "graphql" in answer_pipeline_query("top skill gaps?", store)
 
     qs = generate_mock_questions("Senior SDET", "Postman")
