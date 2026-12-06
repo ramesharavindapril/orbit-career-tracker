@@ -277,6 +277,14 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         processed = poll_gmail_cycle()
         return {"ok": True, "processed": processed}
 
+    @app.post("/api/jobs/fetch")
+    def trigger_job_fetch(request: Request):
+        uid = current_user(request)
+        fetched = fetch_ats_sources()
+        for j in db.list_jobs(user_id=uid):
+            db.save_score(score_rules(j, profile))
+        return {"ok": True, "fetched": fetched}
+
     @app.get("/api/analytics")
     def analytics():
         return {

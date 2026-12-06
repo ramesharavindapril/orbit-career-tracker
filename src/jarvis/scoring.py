@@ -38,7 +38,8 @@ def score_rules(job: Job, profile: Profile) -> Score:
         else:
             missing.append(skill)
 
-    skill_pts = min(70, round(70 * (earned / min(total_w, 60))))
+    denom = min(total_w, 24 if len((job.description or "").strip()) < 300 else 60)
+    skill_pts = min(70, round(70 * (earned / max(denom, 1))))
     title_pts = 20 if any(t in title_l for t in profile.target_titles) else 8
     loc_pts = 10 if (not job.location or any(l in job.location.lower() for l in profile.locations)) else 0
 
