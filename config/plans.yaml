@@ -1,0 +1,26 @@
+# Plans & Entitlements Configuration
+# When BILLING_ENABLED=false, all users on launch_free get hosted access within caps.
+
+plans:
+  launch_free:
+    hosted_monthly_cost_cap_usd: 5.00
+    hosted_daily_call_cap: 60
+    per_feature_daily_caps:
+      scoring: 30
+      resume_tailoring: 10
+      mock_studio: 15
+      offer_extraction: 5
+      market_research: 10
+      general: 20
+    allowed_models:
+      - gemini-flash-latest
+      - claude-haiku-4-5
+      - gpt-4o-mini
+    # Applied to BOTH hosted and BYO modes to prevent runaway loops:
+    max_calls_per_minute: 20
+    max_calls_per_job: 5
+
+# Global hosted-spend circuit breaker (disables hosted mode for everyone if tripped)
+circuit_breaker:
+  global_daily_hosted_usd: 25.00
+  global_monthly_hosted_usd: 250.00

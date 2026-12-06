@@ -1,0 +1,67 @@
+# Central Model Registry — all model pricing and capabilities live ONLY here.
+# tier: "tested" | "experimental"
+# supported_features: scoring, resume_tailoring, mock_studio, offer_extraction, market_research, general
+
+models:
+  gemini-flash-latest:
+    provider: gemini
+    model_id: gemini-flash-latest
+    context_limit: 1048576
+    input_price_per_1m: 0.15
+    output_price_per_1m: 0.60
+    tier: tested
+    supported_features: [scoring, resume_tailoring, mock_studio, offer_extraction, market_research, general]
+
+  gemini-pro-latest:
+    provider: gemini
+    model_id: gemini-pro-latest
+    context_limit: 1048576
+    input_price_per_1m: 1.25
+    output_price_per_1m: 10.00
+    tier: tested
+    supported_features: [scoring, resume_tailoring, mock_studio, offer_extraction, market_research, general]
+
+  claude-haiku-4-5:
+    provider: anthropic
+    model_id: claude-haiku-4-5
+    context_limit: 200000
+    input_price_per_1m: 0.80
+    output_price_per_1m: 4.00
+    tier: tested
+    supported_features: [scoring, resume_tailoring, mock_studio, offer_extraction, market_research, general]
+
+  claude-sonnet-4-5:
+    provider: anthropic
+    model_id: claude-sonnet-4-5
+    context_limit: 200000
+    input_price_per_1m: 3.00
+    output_price_per_1m: 15.00
+    tier: tested
+    supported_features: [scoring, resume_tailoring, mock_studio, offer_extraction, market_research, general]
+
+  gpt-4o-mini:
+    provider: openai
+    model_id: gpt-4o-mini
+    context_limit: 128000
+    input_price_per_1m: 0.15
+    output_price_per_1m: 0.60
+    tier: tested
+    supported_features: [scoring, resume_tailoring, mock_studio, offer_extraction, market_research, general]
+
+  gpt-4o:
+    provider: openai
+    model_id: gpt-4o
+    context_limit: 128000
+    input_price_per_1m: 2.50
+    output_price_per_1m: 10.00
+    tier: tested
+    supported_features: [scoring, resume_tailoring, mock_studio, offer_extraction, market_research, general]
+
+  ollama/llama3.1:
+    provider: ollama
+    model_id: llama3.1
+    context_limit: 32768
+    input_price_per_1m: 0.00
+    output_price_per_1m: 0.00
+    tier: experimental
+    supported_features: [mock_studio, market_research, general]
