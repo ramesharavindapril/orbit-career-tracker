@@ -106,22 +106,22 @@ class Store:
         return self.kv_get("kill_switch") == "1"
 
     # ---- jobs
-    def upsert_job(self, j: Job) -> None:
+    def upsert_job(self, j: Job, user_id: str = "local") -> None:
         self.x(
-            "INSERT INTO jobs(id,title,company,location,url,source,description,salary_text,posted_at,remote_mode,sources,urls,first_seen)"
-            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET description=excluded.description,"
+            "INSERT INTO jobs(id,title,company,location,url,source,description,salary_text,posted_at,remote_mode,sources,urls,first_seen,user_id)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET description=excluded.description,"
             " sources=excluded.sources, urls=excluded.urls, salary_text=COALESCE(excluded.salary_text, jobs.salary_text)",
             (j.id, j.title, j.company, j.location, j.url, j.source, j.description, j.salary_text,
-             j.posted_at.isoformat() if j.posted_at else None, j.remote_mode, json.dumps(j.sources), json.dumps(j.urls), now()),
+             j.posted_at.isoformat() if j.posted_at else None, j.remote_mode, json.dumps(j.sources), json.dumps(j.urls), now(), user_id),
         )
         self.x("INSERT INTO job_sources(job_id,source,raw,fetched_at) VALUES(?,?,?,?)", (j.id, j.source, json.dumps(j.raw, default=str), now()))
 
-    def get_job(self, job_id: str) -> Job | None:
-        r = self.q("SELECT * FROM jobs WHERE id=?", (job_id,))
+    def get_job(self, job_id: str, user_id: str = "local") -> Job | None:
+        r = self.q("SELECT * FROM jobs WHERE id=? AND user_id=?", (job_id, user_id))
         return self._job(r[0]) if r else None
 
-    def list_jobs(self) -> list[Job]:
-        return [self._job(r) for r in self.q("SELECT * FROM jobs ORDER BY first_seen DESC")]
+    def list_jobs(self, user_id: str = "local") -> list[Job]:
+        return [self._job(r) for r in self.q("SELECT * FROM jobs WHERE user_id=? ORDER BY first_seen DESC", (user_id,))]
 
     @staticmethod
     def _job(r: sqlite3.Row) -> Job:
@@ -159,14 +159,14 @@ class Store:
         return out
 
     # ---- audit + approvals
-    def log_decision(self, actor: str, action: str, target: str, verdict: str, reason: str, trace_id: str = "", dry_run: bool | None = None) -> None:
+    def log_decision(self, actor: str, action: str, target: str, verdict: str, reason: str, trace_id: str = "", dry_run: bool | None = None, user_id: str = "local") -> None:
         self.x(
-            "INSERT INTO decisions_log(at,actor,action,target,verdict,reason,trace_id,dry_run) VALUES(?,?,?,?,?,?,?,?)",
-            (now(), actor, action, target, verdict, reason, trace_id, int(self.dry_run if dry_run is None else dry_run)),
+            "INSERT INTO decisions_log(at,actor,action,target,verdict,reason,trace_id,dry_run,user_id) VALUES(?,?,?,?,?,?,?,?,?)",
+            (now(), actor, action, target, verdict, reason, trace_id, int(self.dry_run if dry_run is None else dry_run), user_id),
         )
 
-    def decisions(self, limit: int = 100, dedupe: bool = False) -> list[dict]:
-        rows = [dict(r) for r in self.q("SELECT * FROM decisions_log ORDER BY id DESC LIMIT ?", (limit * 3 if dedupe else limit,))]
+    def decisions(self, limit: int = 100, dedupe: bool = False, user_id: str = "local") -> list[dict]:
+        rows = [dict(r) for r in self.q("SELECT * FROM decisions_log WHERE user_id=? ORDER BY id DESC LIMIT ?", (user_id, limit * 3 if dedupe else limit))]
         if not dedupe:
             return rows
         out: list[dict] = []
@@ -182,14 +182,14 @@ class Store:
             r.pop("_key", None)
         return out[:limit]
 
-    def add_approval(self, kind: str, subject: str, payload: dict, risk: str = "medium") -> str:
+    def add_approval(self, kind: str, subject: str, payload: dict, risk: str = "medium", user_id: str = "local") -> str:
         aid = uuid.uuid4().hex[:8]
-        self.x("INSERT INTO approvals(id,kind,subject,payload,risk,status,created_at) VALUES(?,?,?,?,?,?,?)",
-               (aid, kind, subject, json.dumps(payload), risk, "pending", now()))
+        self.x("INSERT INTO approvals(id,kind,subject,payload,risk,status,created_at,user_id) VALUES(?,?,?,?,?,?,?,?)",
+               (aid, kind, subject, json.dumps(payload), risk, "pending", now(), user_id))
         return aid
 
-    def pending_approvals(self) -> list[dict]:
-        return [dict(r) | {"payload": json.loads(r["payload"])} for r in self.q("SELECT * FROM approvals WHERE status='pending' ORDER BY created_at")]
+    def pending_approvals(self, user_id: str = "local") -> list[dict]:
+        return [dict(r) | {"payload": json.loads(r["payload"])} for r in self.q("SELECT * FROM approvals WHERE status='pending' AND user_id=? ORDER BY created_at", (user_id,))]
 
     def get_approval(self, aid: str) -> dict | None:
         r = self.q("SELECT * FROM approvals WHERE id=?", (aid,))
@@ -200,15 +200,15 @@ class Store:
         self.x("UPDATE approvals SET status=?, resolved_at=? WHERE id=?", (status, now(), aid))
 
     # ---- applications
-    def create_application(self, job_id: str, tier: str, resume_version: str, channel: str, dry_run: bool, status: str = "applied") -> str:
+    def create_application(self, job_id: str, tier: str, resume_version: str, channel: str, dry_run: bool, status: str = "applied", user_id: str = "local") -> str:
         aid = uuid.uuid4().hex[:8]
-        self.x("INSERT INTO applications(id,job_id,status,tier,resume_version,channel,dry_run,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
-               (aid, job_id, status, tier, resume_version, channel, int(dry_run), now(), now()))
+        self.x("INSERT INTO applications(id,job_id,status,tier,resume_version,channel,dry_run,created_at,updated_at,user_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+               (aid, job_id, status, tier, resume_version, channel, int(dry_run), now(), now(), user_id))
         self.add_event(aid, "created", status)
         return aid
 
-    def has_application(self, job_id: str) -> bool:
-        return bool(self.q("SELECT 1 FROM applications WHERE job_id=?", (job_id,)))
+    def has_application(self, job_id: str, user_id: str = "local") -> bool:
+        return bool(self.q("SELECT 1 FROM applications WHERE job_id=? AND user_id=?", (job_id, user_id)))
 
     def set_status(self, application_id: str, status: str, detail: str = "") -> None:
         self.x("UPDATE applications SET status=?, updated_at=? WHERE id=?", (status, now(), application_id))
@@ -217,27 +217,57 @@ class Store:
     def add_event(self, application_id: str, kind: str, detail: str) -> None:
         self.x("INSERT INTO application_events(application_id,kind,detail,at) VALUES(?,?,?,?)", (application_id, kind, detail, now()))
 
-    def applications(self, real_only: bool = False) -> list[dict]:
-        where = "WHERE a.dry_run=0 AND a.status!='dry_run'" if real_only else ""
+    def applications(self, real_only: bool = False, user_id: str = "local") -> list[dict]:
+        conds = ["a.user_id=?"]
+        if real_only:
+            conds.append("a.dry_run=0 AND a.status!='dry_run'")
+        where = "WHERE " + " AND ".join(conds)
         return [dict(r) for r in self.q(
-            f"SELECT a.*, j.title, j.company, j.url FROM applications a JOIN jobs j ON j.id=a.job_id {where} ORDER BY a.updated_at DESC")]
+            f"SELECT a.*, j.title, j.company, j.url FROM applications a JOIN jobs j ON j.id=a.job_id {where} ORDER BY a.updated_at DESC",
+            (user_id,),
+        )]
 
-    def applications_today(self, tier: str | None = None) -> int:
+    def applications_today(self, tier: str | None = None, user_id: str = "local") -> int:
         day = now()[:10]
         if tier:
-            r = self.q("SELECT COUNT(*) c FROM applications WHERE created_at LIKE ? AND tier=? AND dry_run=0", (day + "%", tier))
+            r = self.q("SELECT COUNT(*) c FROM applications WHERE created_at LIKE ? AND tier=? AND dry_run=0 AND user_id=?", (day + "%", tier, user_id))
         else:
-            r = self.q("SELECT COUNT(*) c FROM applications WHERE created_at LIKE ? AND dry_run=0", (day + "%",))
+            r = self.q("SELECT COUNT(*) c FROM applications WHERE created_at LIKE ? AND dry_run=0 AND user_id=?", (day + "%", user_id))
         return r[0]["c"]
 
     # ---- runs / llm cost
-    def record_llm_call(self, run_id: str, model: str, purpose: str, in_t: int, out_t: int, cost: float, prompt_hash: str) -> None:
-        self.x("INSERT INTO llm_calls(id,run_id,at,model,purpose,in_tokens,out_tokens,cost_usd,prompt_hash) VALUES(?,?,?,?,?,?,?,?,?)",
-               (uuid.uuid4().hex[:10], run_id, now(), model, purpose, in_t, out_t, cost, prompt_hash))
+    def record_llm_call(self, run_id: str, model: str, purpose: str, in_t: int, out_t: int, cost: float, prompt_hash: str, user_id: str = "local") -> None:
+        self.x("INSERT INTO llm_calls(id,run_id,at,model,purpose,in_tokens,out_tokens,cost_usd,prompt_hash,user_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+               (uuid.uuid4().hex[:10], run_id, now(), model, purpose, in_t, out_t, cost, prompt_hash, user_id))
 
     def cost_today(self, user_id: str = "local") -> float:
         r = self.q("SELECT COALESCE(SUM(cost_usd),0) c FROM llm_calls WHERE at LIKE ? AND user_id=?", (now()[:10] + "%", user_id))
         return float(r[0]["c"])
+
+    def within_daily_cost_cap(self, user_id: str = "local") -> bool:
+        cfg = self.get_user_config(user_id)
+        return self.cost_today(user_id) < float(cfg.get("daily_cost_cap_usd", 2.0))
+
+    def sign_session(self, user_id: str) -> str:
+        import base64, hashlib, hmac
+        payload = base64.urlsafe_b64encode(user_id.encode("utf-8")).decode("ascii")
+        sig = hmac.new(self._secret_key(), payload.encode("ascii"), hashlib.sha256).hexdigest()
+        return f"{payload}.{sig}"
+
+    def verify_session(self, token: str) -> str | None:
+        import base64, hashlib, hmac
+        if not token or "." not in token:
+            return None
+        payload, sig = token.split(".", 1)
+        expected = hmac.new(self._secret_key(), payload.encode("ascii"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, expected):
+            return None
+        try:
+            uid = base64.urlsafe_b64decode(payload.encode("ascii")).decode("utf-8")
+        except Exception:
+            return None
+        r = self.q("SELECT id FROM users WHERE id=? AND deleted_at IS NULL", (uid,))
+        return uid if r else None
 
     # ---- multi-user readiness (default local user stays active)
     def get_user_config(self, user_id: str = "local") -> dict:

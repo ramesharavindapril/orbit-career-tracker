@@ -159,20 +159,57 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
     def orbit_logo():
         return PlainTextResponse((WEB_DIR / "orbit-logo.svg").read_text(), media_type="image/svg+xml")
 
+    def current_user(request: Request) -> str:
+        if not s.enable_multi_user:
+            return "local"
+        tok = request.cookies.get("orbit_session", "")
+        uid = db.verify_session(tok)
+        if uid:
+            return uid
+        hdr = request.headers.get("X-Orbit-User", "").strip()
+        if hdr and db.q("SELECT 1 FROM users WHERE id=? AND deleted_at IS NULL", (hdr,)):
+            return hdr
+        return "local"
+
+    @app.post("/api/auth/session")
+    async def create_auth_session(request: Request):
+        if not s.enable_multi_user:
+            raise HTTPException(404, "multi-user auth disabled")
+        body = await request.json()
+        uid = str(body.get("user_id", "")).strip()
+        row = db.q("SELECT id FROM users WHERE id=? AND deleted_at IS NULL", (uid,))
+        if not row:
+            raise HTTPException(403, "public signup disabled; unknown user")
+        from fastapi.responses import JSONResponse
+
+        resp = JSONResponse({"ok": True, "user_id": uid})
+        resp.set_cookie("orbit_session", db.sign_session(uid), httponly=True, samesite="lax")
+        return resp
+
+    @app.post("/api/auth/logout")
+    def logout_auth_session():
+        from fastapi.responses import JSONResponse
+
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie("orbit_session")
+        return resp
+
     @app.get("/api/state")
-    def state():
-        jobs = [j.model_dump() | {"id": j.id} for j in db.list_jobs()]
+    def state(request: Request):
+        uid = current_user(request)
+        jobs = [j.model_dump() | {"id": j.id} for j in db.list_jobs(user_id=uid)]
         scores = {r["job_id"]: dict(r) for r in db.q("SELECT * FROM scores")}
         for j in jobs:
             j["score"] = scores.get(j["id"])
-        apps = db.applications()
+        apps = db.applications(user_id=uid)
         real_apps = [a for a in apps if not a.get("dry_run") and a.get("status") != "dry_run"]
         dry_apps = [a for a in apps if a.get("dry_run") or a.get("status") == "dry_run"]
         return {
+            "user_id": uid,
             "dry_run": db.dry_run,
             "killed": db.killed,
-            "cost_today": round(db.cost_today(), 4),
-            "apps_today": db.applications_today(),
+            "cost_today": round(db.cost_today(user_id=uid), 4),
+            "apps_today": db.applications_today(user_id=uid),
             "min_fit_to_apply": policy.cfg.min_fit_to_apply,
             "real_applications_count": len(real_apps),
             "dry_run_count": len(dry_apps),
@@ -180,10 +217,10 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             "enable_multi_user": s.enable_multi_user,
             "jobs": jobs,
             "applications": apps,
-            "approvals": db.pending_approvals(),
-            "threads": [dict(r) for r in db.q("SELECT * FROM threads ORDER BY received_at DESC LIMIT 50")],
-            "interviews": [dict(r) for r in db.q("SELECT * FROM interviews ORDER BY starts_at")],
-            "decisions": db.decisions(50, dedupe=True),
+            "approvals": db.pending_approvals(user_id=uid),
+            "threads": [dict(r) for r in db.q("SELECT * FROM threads WHERE user_id=? ORDER BY received_at DESC LIMIT 50", (uid,))],
+            "interviews": [dict(r) for r in db.q("SELECT * FROM interviews WHERE user_id=? ORDER BY starts_at", (uid,))],
+            "decisions": db.decisions(50, dedupe=True, user_id=uid),
             "facts": facts.data,
             "integrations": {
                 "gmail": gmail.status(),
@@ -333,11 +370,6 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             raise HTTPException(403, "invalid signature")
         db.log_decision("whatsapp", "webhook", "inbound", "received", f"{len(raw)} bytes")
         return {"ok": True}
-
-    def current_user(request: Request) -> str:
-        if s.enable_multi_user:
-            return request.headers.get("X-Orbit-User", "local").strip() or "local"
-        return "local"
 
     @app.post("/api/onboarding/resume/upload")
     async def onboarding_resume_upload(request: Request):
