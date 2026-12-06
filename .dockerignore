@@ -1,0 +1,12 @@
+.env
+.env.*
+secrets/
+data/
+*.sqlite
+*.db
+*.log
+.venv/
+__pycache__/
+config/facts.local.yaml
+evals/
+*.map

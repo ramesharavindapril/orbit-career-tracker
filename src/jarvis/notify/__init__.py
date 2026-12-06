@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Ramesh Aravind V (Orbit). All rights reserved.
 from .base import Button, Notifier, OutgoingMessage, ParsedCommand, parse_command
 from .console import ConsoleNotifier
 from .telegram import TelegramNotifier

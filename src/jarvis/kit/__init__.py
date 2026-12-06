@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Ramesh Aravind V (Orbit). All rights reserved.
 """Reusable agent kit: policy engine, notifier loop, scheduler, and LLM cost/trace layer."""
 from ..db import Store
 from ..llm import FakeLLM, LLMProvider, get_llm

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Ramesh Aravind V (Orbit). All rights reserved.
 from __future__ import annotations
 
 from ..config import Settings
