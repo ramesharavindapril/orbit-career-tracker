@@ -11,18 +11,19 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, StreamingResponse
 
 from ..agent.digest_flow import handle_inbound_command, load_last_digest, send_morning_digest
 from ..analytics import compare_offers, find_stale_applications, learn_from_skip, skill_gap_radar, source_bakeoff_stats
-from ..config import Settings
+from ..config import ROOT, Settings
 from ..db import Store
+from ..dedupe import dedupe
 from ..facts import Facts, Profile
 from ..gmail import GmailClient
 from ..interviews import evaluate_mock_answer, generate_mock_question, log_debrief
 from ..llm import get_llm
-from ..models import Job
+from ..models import Job, SearchQuery
 from ..notify import ConsoleNotifier, TelegramNotifier, verify_meta_signature
 from ..policy import PolicyEngine
 from ..scheduler import build_scheduler
-from ..scoring import score_rules
-from ..sources import parse_alert_email
+from ..scoring import score_job, score_rules
+from ..sources import AshbySource, GreenhouseSource, LeverSource, parse_alert_email
 from ..triage import process_recruiter_email
 
 WEB_DIR = pathlib.Path(__file__).resolve().parents[1] / "web"
@@ -43,11 +44,6 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         shown, scores = load_last_digest(db, profile.hash)
         return handle_inbound_command(text, shown, scores, db, policy, notifier)
 
-    def run_digest_cycle() -> int:
-        top = db.top_scored(limit=5, min_fit=50)
-        shown = send_morning_digest(top, notifier, limit=5, store=db)
-        return len(shown)
-
     def poll_gmail_cycle() -> int:
         if not gmail.token_path.exists():
             return 0
@@ -61,12 +57,50 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             if alerts:
                 for j in alerts:
                     db.upsert_job(j)
+                    score_job(j, profile, db, llm=llm)
                 count += len(alerts)
             elif any(k in (msg["subject"] + msg["body"]).lower() for k in ("interview", "shortlisted", "recruiter", "offer")):
                 process_recruiter_email(msg["sender"], msg["subject"], msg["body"], db, policy, llm)
                 count += 1
         db.kv_set("gmail_seen_ids", json.dumps(list(seen)[-200:]))
         return count
+
+    def fetch_ats_sources() -> int:
+        import yaml
+
+        boards_file = ROOT / "config" / "boards.yaml"
+        if not boards_file.exists():
+            return 0
+        cfg = yaml.safe_load(boards_file.read_text()) or {}
+        q = SearchQuery()
+        fetched: list[Job] = []
+        for src in (
+            GreenhouseSource(cfg.get("greenhouse", [])),
+            LeverSource(cfg.get("lever", [])),
+            AshbySource(cfg.get("ashby", [])),
+        ):
+            try:
+                fetched.extend(src.fetch(q))
+            except Exception:
+                pass
+        merged = dedupe(fetched)
+        for j in merged:
+            db.upsert_job(j)
+            score_job(j, profile, db, llm=llm)
+        return len(merged)
+
+    def run_digest_cycle() -> int:
+        try:
+            poll_gmail_cycle()
+        except Exception:
+            pass
+        try:
+            fetch_ats_sources()
+        except Exception:
+            pass
+        candidates = [(j, sc) for (j, sc) in db.top_scored(limit=25, min_fit=45) if not db.has_application(j.id)]
+        shown = send_morning_digest(candidates, notifier, limit=5, store=db)
+        return len(shown)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
