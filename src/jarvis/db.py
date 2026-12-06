@@ -42,6 +42,16 @@ CREATE TABLE IF NOT EXISTS user_configs (user_id TEXT PRIMARY KEY, policy_json T
   preferences_json TEXT, blocklist_json TEXT, daily_cost_cap_usd REAL DEFAULT 2.0, dry_run INTEGER DEFAULT 1, updated_at TEXT);
 CREATE TABLE IF NOT EXISTS user_secrets (user_id TEXT, provider TEXT, encrypted_blob TEXT, scopes TEXT, updated_at TEXT,
   PRIMARY KEY (user_id, provider));
+CREATE TABLE IF NOT EXISTS llm_usage (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, ts TEXT NOT NULL, feature TEXT NOT NULL,
+  mode TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL,
+  estimated_cost_usd REAL NOT NULL, latency_ms INTEGER NOT NULL, success INTEGER NOT NULL, error_type TEXT, request_id TEXT);
+CREATE TABLE IF NOT EXISTS user_consents (user_id TEXT NOT NULL, doc_name TEXT NOT NULL, version TEXT NOT NULL,
+  accepted_at TEXT NOT NULL, PRIMARY KEY (user_id, doc_name));
+CREATE TABLE IF NOT EXISTS api_security_events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL,
+  user_id TEXT, ip TEXT, event_type TEXT NOT NULL, path TEXT, detail TEXT);
+CREATE TABLE IF NOT EXISTS offers (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, company TEXT, role TEXT,
+  fixed_lpa REAL DEFAULT 0, variable_lpa REAL DEFAULT 0, joining_bonus_lpa REAL DEFAULT 0, notice_buyout_lpa REAL DEFAULT 0,
+  esops_lpa REAL DEFAULT 0, clawback_months INTEGER DEFAULT 0, confirmed INTEGER NOT NULL DEFAULT 0, raw_meta TEXT, created_at TEXT);
 """
 
 
@@ -69,13 +79,22 @@ class Store:
             cols = {r["name"] for r in self.q(f"PRAGMA table_info({tbl})")}
             if "user_id" not in cols:
                 self.x(f"ALTER TABLE {tbl} ADD COLUMN user_id TEXT NOT NULL DEFAULT 'local'")
+        uc_cols = {r["name"] for r in self.q("PRAGMA table_info(user_configs)")}
+        for col, ddl in (
+            ("llm_mode", "TEXT NOT NULL DEFAULT 'hosted'"),
+            ("llm_provider", "TEXT NOT NULL DEFAULT 'gemini'"),
+            ("llm_model", "TEXT NOT NULL DEFAULT 'gemini-flash-latest'"),
+            ("plan_id", "TEXT NOT NULL DEFAULT 'launch_free'"),
+        ):
+            if col not in uc_cols:
+                self.x(f"ALTER TABLE user_configs ADD COLUMN {col} {ddl}")
         self.x(
             "INSERT OR IGNORE INTO users(id, email, display_name, created_at) VALUES('local', 'local@orbit.dev', 'Local User', ?)",
             (now(),),
         )
         self.x(
-            "INSERT OR IGNORE INTO user_configs(user_id, policy_json, facts_json, preferences_json, blocklist_json, daily_cost_cap_usd, dry_run, updated_at) "
-            "VALUES('local', '{}', '{}', '{}', '[]', 2.0, 1, ?)",
+            "INSERT OR IGNORE INTO user_configs(user_id, policy_json, facts_json, preferences_json, blocklist_json, daily_cost_cap_usd, dry_run, llm_mode, llm_provider, llm_model, plan_id, updated_at) "
+            "VALUES('local', '{}', '{}', '{}', '[]', 2.0, 1, 'byo', 'gemini', 'gemini-flash-latest', 'launch_free', ?)",
             (now(),),
         )
 
@@ -405,6 +424,152 @@ class Store:
         }
 
     def delete_user_account(self, user_id: str = "local") -> None:
-        for tbl in ("applications", "decisions_log", "approvals", "threads", "interviews", "llm_calls", "user_secrets", "user_configs"):
+        for tbl in ("applications", "decisions_log", "approvals", "threads", "interviews", "llm_calls", "llm_usage", "user_consents", "offers", "user_secrets", "user_configs"):
             self.x(f"DELETE FROM {tbl} WHERE user_id=?", (user_id,))
         self.x("UPDATE users SET deleted_at=?, telegram_chat_id=NULL, telegram_link_code=NULL WHERE id=?", (now(), user_id))
+
+    # ---- AI settings & usage metering
+    def get_ai_settings(self, user_id: str = "local") -> dict:
+        r = self.q("SELECT llm_mode, llm_provider, llm_model, plan_id FROM user_configs WHERE user_id=?", (user_id,))
+        default_mode = "byo" if user_id == "local" else "hosted"
+        if not r:
+            return {"user_id": user_id, "llm_mode": default_mode, "llm_provider": "gemini", "llm_model": "gemini-flash-latest", "plan_id": "launch_free"}
+        row = r[0]
+        return {
+            "user_id": user_id,
+            "llm_mode": row["llm_mode"] or default_mode,
+            "llm_provider": row["llm_provider"] or "gemini",
+            "llm_model": row["llm_model"] or "gemini-flash-latest",
+            "plan_id": row["plan_id"] or "launch_free",
+        }
+
+    def save_ai_settings(self, user_id: str, llm_mode: str | None = None, llm_provider: str | None = None, llm_model: str | None = None, plan_id: str | None = None) -> dict:
+        cur = self.get_ai_settings(user_id)
+        if llm_mode in ("byo", "hosted"):
+            cur["llm_mode"] = llm_mode
+        if llm_provider:
+            cur["llm_provider"] = llm_provider
+        if llm_model:
+            cur["llm_model"] = llm_model
+        if plan_id:
+            cur["plan_id"] = plan_id
+        self.save_user_config(user_id)
+        self.x(
+            "UPDATE user_configs SET llm_mode=?, llm_provider=?, llm_model=?, plan_id=?, updated_at=? WHERE user_id=?",
+            (cur["llm_mode"], cur["llm_provider"], cur["llm_model"], cur["plan_id"], now(), user_id),
+        )
+        return cur
+
+    def record_llm_usage(
+        self,
+        *,
+        user_id: str,
+        feature: str,
+        mode: str,
+        provider: str,
+        model: str,
+        input_tokens: int,
+        output_tokens: int,
+        estimated_cost_usd: float,
+        latency_ms: int,
+        success: bool,
+        error_type: str = "",
+        request_id: str = "",
+    ) -> str:
+        uid = uuid.uuid4().hex[:12]
+        self.x(
+            "INSERT INTO llm_usage(id,user_id,ts,feature,mode,provider,model,input_tokens,output_tokens,estimated_cost_usd,latency_ms,success,error_type,request_id) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (uid, user_id, now(), feature, mode, provider, model, int(input_tokens), int(output_tokens),
+             float(estimated_cost_usd), int(latency_ms), int(bool(success)), error_type or None, request_id or uuid.uuid4().hex[:10]),
+        )
+        return uid
+
+    def user_usage_summary(self, user_id: str = "local") -> dict:
+        month = now()[:7]
+        day = now()[:10]
+        rows = self.q(
+            "SELECT feature, mode, COUNT(*) calls, COALESCE(SUM(input_tokens),0) in_tok, "
+            "COALESCE(SUM(output_tokens),0) out_tok, COALESCE(SUM(estimated_cost_usd),0) cost "
+            "FROM llm_usage WHERE user_id=? AND ts LIKE ? GROUP BY feature, mode",
+            (user_id, month + "%"),
+        )
+        daily_hosted = self.q(
+            "SELECT feature, COUNT(*) calls FROM llm_usage WHERE user_id=? AND mode='hosted' AND ts LIKE ? GROUP BY feature",
+            (user_id, day + "%"),
+        )
+        by_feature = [dict(r) for r in rows]
+        hosted_month_cost = sum(r["cost"] for r in by_feature if r["mode"] == "hosted")
+        total_month_cost = sum(r["cost"] for r in by_feature)
+        total_calls = sum(r["calls"] for r in by_feature)
+        return {
+            "month": month,
+            "total_calls": total_calls,
+            "total_cost_usd": round(total_month_cost, 6),
+            "hosted_month_cost_usd": round(hosted_month_cost, 6),
+            "hosted_daily_calls": sum(r["calls"] for r in daily_hosted),
+            "hosted_daily_by_feature": {r["feature"]: r["calls"] for r in daily_hosted},
+            "by_feature": by_feature,
+        }
+
+    def admin_usage_aggregate(self) -> dict:
+        month = now()[:7]
+        return {
+            "month": month,
+            "by_user": [dict(r) for r in self.q("SELECT user_id, mode, COUNT(*) calls, ROUND(COALESCE(SUM(estimated_cost_usd),0),6) cost_usd FROM llm_usage WHERE ts LIKE ? GROUP BY user_id, mode", (month + "%",))],
+            "by_feature": [dict(r) for r in self.q("SELECT feature, COUNT(*) calls, ROUND(COALESCE(SUM(estimated_cost_usd),0),6) cost_usd FROM llm_usage WHERE ts LIKE ? GROUP BY feature", (month + "%",))],
+            "by_model": [dict(r) for r in self.q("SELECT provider, model, COUNT(*) calls, ROUND(COALESCE(SUM(estimated_cost_usd),0),6) cost_usd FROM llm_usage WHERE ts LIKE ? GROUP BY provider, model", (month + "%",))],
+        }
+
+    def global_hosted_spend(self) -> tuple[float, float]:
+        day = now()[:10]
+        month = now()[:7]
+        d = self.q("SELECT COALESCE(SUM(estimated_cost_usd),0) c FROM llm_usage WHERE mode='hosted' AND ts LIKE ?", (day + "%",))[0]["c"]
+        m = self.q("SELECT COALESCE(SUM(estimated_cost_usd),0) c FROM llm_usage WHERE mode='hosted' AND ts LIKE ?", (month + "%",))[0]["c"]
+        return float(d), float(m)
+
+    # ---- consents, security events & offers
+    def record_consent(self, user_id: str, doc_name: str, version: str) -> None:
+        self.x(
+            "INSERT INTO user_consents(user_id,doc_name,version,accepted_at) VALUES(?,?,?,?) "
+            "ON CONFLICT(user_id,doc_name) DO UPDATE SET version=excluded.version, accepted_at=excluded.accepted_at",
+            (user_id, doc_name, version, now()),
+        )
+
+    def has_valid_consent(self, user_id: str, required: dict[str, str]) -> bool:
+        rows = {r["doc_name"]: r["version"] for r in self.q("SELECT doc_name, version FROM user_consents WHERE user_id=?", (user_id,))}
+        return all(rows.get(doc) == ver for doc, ver in required.items())
+
+    def record_security_event(self, event_type: str, user_id: str = "", ip: str = "", path: str = "", detail: str = "") -> None:
+        self.x(
+            "INSERT INTO api_security_events(ts,user_id,ip,event_type,path,detail) VALUES(?,?,?,?,?,?)",
+            (now(), user_id, ip, event_type, path, detail[:240]),
+        )
+
+    def admin_security_report(self) -> dict:
+        return {
+            "top_users_by_volume": [dict(r) for r in self.q("SELECT user_id, COUNT(*) events FROM api_security_events WHERE user_id!='' GROUP BY user_id ORDER BY events DESC LIMIT 10")],
+            "rate_limits_429": self.q("SELECT COUNT(*) c FROM api_security_events WHERE event_type='rate_limit_429'")[0]["c"],
+            "bulk_access_flags": self.q("SELECT COUNT(*) c FROM api_security_events WHERE event_type='bulk_access'")[0]["c"],
+            "failed_auths": self.q("SELECT COUNT(*) c FROM api_security_events WHERE event_type='auth_failed'")[0]["c"],
+            "exports_requested": self.q("SELECT COUNT(*) c FROM api_security_events WHERE event_type='export'")[0]["c"],
+        }
+
+    def save_offer(self, user_id: str, company: str, role: str, fixed_lpa: float, variable_lpa: float = 0.0, joining_bonus_lpa: float = 0.0, notice_buyout_lpa: float = 0.0, esops_lpa: float = 0.0, confirmed: bool = False) -> str:
+        oid = uuid.uuid4().hex[:8]
+        self.x(
+            "INSERT INTO offers(id,user_id,company,role,fixed_lpa,variable_lpa,joining_bonus_lpa,notice_buyout_lpa,esops_lpa,confirmed,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            (oid, user_id, company, role, fixed_lpa, variable_lpa, joining_bonus_lpa, notice_buyout_lpa, esops_lpa, int(bool(confirmed)), now()),
+        )
+        return oid
+
+    def confirm_offer(self, offer_id: str, user_id: str = "local") -> bool:
+        r = self.q("SELECT id FROM offers WHERE id=? AND user_id=?", (offer_id, user_id))
+        if not r:
+            return False
+        self.x("UPDATE offers SET confirmed=1 WHERE id=? AND user_id=?", (offer_id, user_id))
+        return True
+
+    def get_offer(self, offer_id: str, user_id: str = "local") -> dict | None:
+        r = self.q("SELECT * FROM offers WHERE id=? AND user_id=?", (offer_id, user_id))
+        return dict(r[0]) if r else None

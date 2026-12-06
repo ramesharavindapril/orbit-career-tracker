@@ -23,6 +23,7 @@ class Settings(BaseModel):
     daily_llm_budget_usd: float = 2.0
     enable_onboarding: bool = False
     enable_multi_user: bool = False
+    billing_enabled: bool = False
 
     @classmethod
     def load(cls) -> "Settings":
