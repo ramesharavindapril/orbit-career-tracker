@@ -98,7 +98,7 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             fetch_ats_sources()
         except Exception:
             pass
-        candidates = db.top_scored(limit=5, min_fit=25, unapplied_only=True)
+        candidates = db.top_scored(limit=5, min_fit=45, unapplied_only=True)
         shown = send_morning_digest(candidates, notifier, limit=5, store=db)
         return len(shown)
 

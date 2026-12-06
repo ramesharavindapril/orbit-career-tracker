@@ -111,7 +111,7 @@ def handle_inbound_command(
                     results.append(f"#{idx} {j.company}: missing score")
                     continue
                 tier = "B" if any(h in j.url.lower() for h in ("linkedin.com", "naukri.com")) else "A"
-                dec = policy.check_apply(j, sc, tier=tier)
+                dec = policy.check_apply(j, sc, tier=tier, owner_approved=True)
                 if dec.verdict in ("allow", "dry_run"):
                     store.create_application(j.id, tier, "base", notifier.name, dry_run=(dec.verdict == "dry_run"))
                 results.append(f"#{idx} {j.company}: {dec.verdict} ({dec.reason})")

@@ -13,10 +13,15 @@ def _clean_html(html: str) -> str:
     return BeautifulSoup(html or "", "html.parser").get_text(" ", strip=True)
 
 
+NON_INDIA_RE = ("usa", "united states", "u.s.", "poland", "uk", "united kingdom", "london", "europe", "emea", "canada", "germany", "berlin", "france", "brazil", "mexico", "latam", "australia")
+
+
 def _matches(job: Job, q: SearchQuery) -> bool:
     hay = f"{job.title} {job.description}".lower()
     kw_ok = not q.keywords or any(k.lower() in hay for k in q.keywords)
     loc = job.location.lower()
+    if any(re_tok in loc for re_tok in NON_INDIA_RE) and not any(ok in loc for ok in ("india", "bengaluru", "bangalore", "global")):
+        return False
     loc_ok = not q.locations or not loc or any(l.lower() in loc for l in q.locations) or (q.remote_ok and "remote" in loc)
     return kw_ok and loc_ok
 

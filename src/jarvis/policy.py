@@ -34,7 +34,7 @@ class PolicyEngine:
         self.profile = profile
         self.cfg = cfg or PolicyConfig()
 
-    def check_apply(self, job: Job, score: Score, tier: str = "A", trace_id: str = "") -> Decision:
+    def check_apply(self, job: Job, score: Score, tier: str = "A", trace_id: str = "", owner_approved: bool = False) -> Decision:
         if self.store.killed:
             return self._log("apply", job.id, "deny", "Kill switch is active", trace_id)
 
@@ -44,7 +44,7 @@ class PolicyEngine:
         if self.store.has_application(job.id):
             return self._log("apply", job.id, "deny", "Duplicate: already applied to this company+role", trace_id)
 
-        if score.fit < self.cfg.min_fit_to_apply:
+        if not owner_approved and score.fit < self.cfg.min_fit_to_apply:
             return self._log("apply", job.id, "deny", f"Fit {score.fit} below threshold {self.cfg.min_fit_to_apply}", trace_id)
 
         if tier == "B" and not self.cfg.tier_b_auto:
