@@ -11,8 +11,8 @@ def source_bakeoff_stats(store: Store) -> list[dict]:
     out = []
     for r in rows:
         src = r["source"]
-        apps = store.q("SELECT COUNT(*) c FROM applications a JOIN jobs j ON j.id=a.job_id WHERE j.source=?", (src,))[0]["c"]
-        replies = store.q("SELECT COUNT(*) c FROM applications a JOIN jobs j ON j.id=a.job_id WHERE j.source=? AND a.status IN ('screening','interview','offer')", (src,))[0]["c"]
+        apps = store.q("SELECT COUNT(*) c FROM applications a JOIN jobs j ON j.id=a.job_id WHERE j.source=? AND a.dry_run=0 AND a.status!='dry_run'", (src,))[0]["c"]
+        replies = store.q("SELECT COUNT(*) c FROM applications a JOIN jobs j ON j.id=a.job_id WHERE j.source=? AND a.dry_run=0 AND a.status IN ('screening','interview','offer')", (src,))[0]["c"]
         out.append({"source": src, "found": r["found"], "applications": apps, "replies": replies})
     return out
 
@@ -29,7 +29,7 @@ def skill_gap_radar(store: Store, limit: int = 10) -> list[tuple[str, int]]:
 def find_stale_applications(store: Store, days: int = 7) -> list[dict]:
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
     return [dict(r) for r in store.q(
-        "SELECT a.*, j.company, j.title FROM applications a JOIN jobs j ON j.id=a.job_id WHERE a.status='applied' AND a.updated_at < ?",
+        "SELECT a.*, j.company, j.title FROM applications a JOIN jobs j ON j.id=a.job_id WHERE a.status='applied' AND a.dry_run=0 AND a.updated_at < ?",
         (cutoff,),
     )]
 

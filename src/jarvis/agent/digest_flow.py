@@ -78,8 +78,10 @@ def handle_inbound_command(
 
     if cmd.kind == "status":
         apps = store.applications()
+        real_apps = [a for a in apps if not a.get("dry_run") and a.get("status") != "dry_run"]
+        sim_apps = [a for a in apps if a.get("dry_run") or a.get("status") == "dry_run"]
         pending = len(store.pending_approvals())
-        msg = f"Status: {len(apps)} applications | {pending} pending approvals | dry_run={store.dry_run} | killed={store.killed}"
+        msg = f"Status: {len(real_apps)} applied ({len(sim_apps)} dry-run) | {pending} pending approvals | dry_run={store.dry_run} | killed={store.killed}"
         notifier.send(OutgoingMessage(text=msg))
         return msg
 
@@ -113,7 +115,15 @@ def handle_inbound_command(
                 tier = "B" if any(h in j.url.lower() for h in ("linkedin.com", "naukri.com")) else "A"
                 dec = policy.check_apply(j, sc, tier=tier, owner_approved=True)
                 if dec.verdict in ("allow", "dry_run"):
-                    store.create_application(j.id, tier, "base", notifier.name, dry_run=(dec.verdict == "dry_run"))
+                    is_dry = dec.verdict == "dry_run"
+                    store.create_application(
+                        j.id,
+                        tier,
+                        "base",
+                        notifier.name,
+                        dry_run=is_dry,
+                        status="dry_run" if is_dry else "applied",
+                    )
                 results.append(f"#{idx} {j.company}: {dec.verdict} ({dec.reason})")
         reply = "\n".join(results) or "No matching job indices."
         notifier.send(OutgoingMessage(text=reply))

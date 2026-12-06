@@ -149,8 +149,15 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
 
     @app.get("/favicon.ico")
     def favicon():
-        svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#06090F" stroke="#38BDF8" stroke-width="3"/><circle cx="16" cy="16" r="5" fill="#38BDF8"/></svg>'
-        return PlainTextResponse(svg, media_type="image/svg+xml")
+        return PlainTextResponse((WEB_DIR / "orbit-icon.svg").read_text(), media_type="image/svg+xml")
+
+    @app.get("/assets/orbit-icon.svg")
+    def orbit_icon():
+        return PlainTextResponse((WEB_DIR / "orbit-icon.svg").read_text(), media_type="image/svg+xml")
+
+    @app.get("/assets/orbit-logo.svg")
+    def orbit_logo():
+        return PlainTextResponse((WEB_DIR / "orbit-logo.svg").read_text(), media_type="image/svg+xml")
 
     @app.get("/api/state")
     def state():
@@ -158,17 +165,23 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         scores = {r["job_id"]: dict(r) for r in db.q("SELECT * FROM scores")}
         for j in jobs:
             j["score"] = scores.get(j["id"])
+        apps = db.applications()
+        real_apps = [a for a in apps if not a.get("dry_run") and a.get("status") != "dry_run"]
+        dry_apps = [a for a in apps if a.get("dry_run") or a.get("status") == "dry_run"]
         return {
             "dry_run": db.dry_run,
             "killed": db.killed,
             "cost_today": round(db.cost_today(), 4),
             "apps_today": db.applications_today(),
+            "min_fit_to_apply": policy.cfg.min_fit_to_apply,
+            "real_applications_count": len(real_apps),
+            "dry_run_count": len(dry_apps),
             "jobs": jobs,
-            "applications": db.applications(),
+            "applications": apps,
             "approvals": db.pending_approvals(),
             "threads": [dict(r) for r in db.q("SELECT * FROM threads ORDER BY received_at DESC LIMIT 50")],
             "interviews": [dict(r) for r in db.q("SELECT * FROM interviews ORDER BY starts_at")],
-            "decisions": db.decisions(50),
+            "decisions": db.decisions(50, dedupe=True),
             "facts": facts.data,
             "integrations": {
                 "gmail": gmail.status(),

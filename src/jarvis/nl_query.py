@@ -30,9 +30,11 @@ def answer_pipeline_query(question: str, store: Store) -> str:
             return "No interviews scheduled yet."
         return "Interviews: " + "; ".join(f"{r['company']} {r['title']} @ {r['starts_at']}" for r in ivs[:5])
 
-    apps = store.applications()
+    apps = store.applications(real_only=True)
+    sim_count = len(store.applications()) - len(apps)
     by_status: dict[str, int] = {}
     for a in apps:
         by_status[a["status"]] = by_status.get(a["status"], 0) + 1
     summary = ", ".join(f"{k}={v}" for k, v in sorted(by_status.items())) or "none"
-    return f"Pipeline: {len(apps)} total applications ({summary})."
+    sim_note = f" + {sim_count} dry-run simulated" if sim_count else ""
+    return f"Pipeline: {len(apps)} applied ({summary}){sim_note}."

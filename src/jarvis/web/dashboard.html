@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Orbit — Career Mission Control</title>
+<link rel="icon" href="/favicon.ico" type="image/svg+xml" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
@@ -286,7 +287,7 @@
 </head>
 <body>
 <aside>
-  <div class="brand"><span class="orb" aria-hidden="true"></span><div>ORBIT<small>Career Mission Control</small></div></div>
+  <div class="brand"><img src="/assets/orbit-icon.svg" alt="Orbit" width="28" height="28" style="flex-shrink:0;border-radius:7px;" /><div>ORBIT<small>Career Mission Control</small></div></div>
   <nav id="nav" aria-label="Main navigation"></nav>
   <div class="side-foot"><span>Ramesh Aravind</span><span class="mono">30d notice</span></div>
 </aside>
@@ -543,13 +544,20 @@ async function evalMockA(){
 function render(){
   const v = $("#view");
   const q = $("#cmd").value.toLowerCase().trim();
-  const bySt = s => S.applications.filter(a => a.status === s).length;
-  const tot = Math.max(S.applications.length, 1);
+  const realApps = S.applications.filter(a => !a.dry_run && a.status !== "dry_run");
+  const dryApps = S.applications.filter(a => a.dry_run || a.status === "dry_run");
+  const bySt = s => realApps.filter(a => a.status === s).length;
+  const tot = Math.max(realApps.length, 1);
 
   if(page === "home"){
     const lastDec = S.decisions[0];
     const nextIv = S.interviews[0];
-    const topJobs = [...S.jobs].sort((a,b)=>(b.score?.fit||0)-(a.score?.fit||0)).slice(0,5);
+    const thresh = S.min_fit_to_apply || 60;
+    const sortedJobs = [...S.jobs].sort((a,b)=>(b.score?.fit||0)-(a.score?.fit||0));
+    const qualifyingJobs = sortedJobs.filter(j => (j.score?.fit||0) >= thresh);
+    const topJobs = (qualifyingJobs.length ? qualifyingJobs : sortedJobs).slice(0,5);
+    const topTitle = qualifyingJobs.length ? "Top Matches" : "Best available";
+    const topNote = qualifyingJobs.length ? "" : `<span style="font-size:12px;color:var(--text-muted);margin-left:8px;">0 jobs above your threshold of ${thresh}</span>`;
     v.innerHTML = pageHead(
       "Command Center",
       "Real-time overview of your job pipeline, active integrations, and daily automation.",
@@ -559,7 +567,7 @@ function render(){
         <div class="kpi-row">
           <button type="button" class="card kpi" onclick="go('approvals')"><span class="kpi-lbl">Approvals</span><span class="kpi-val">${S.approvals.length}</span></button>
           <button type="button" class="card kpi" onclick="go('jobs')"><span class="kpi-lbl">Tracked Jobs</span><span class="kpi-val">${S.jobs.length}</span></button>
-          <button type="button" class="card kpi" onclick="go('pipeline')"><span class="kpi-lbl">Applications</span><span class="kpi-val">${S.applications.length}</span></button>
+          <button type="button" class="card kpi" onclick="go('pipeline')"><span class="kpi-lbl">Applications</span><span class="kpi-val">${realApps.length}</span>${dryApps.length ? `<span style="font-size:11px;color:var(--warning);">${dryApps.length} dry-run</span>` : ""}</button>
           <button type="button" class="card kpi" onclick="go('interviews')"><span class="kpi-lbl">Interviews</span><span class="kpi-val">${S.interviews.length}</span></button>
           <button type="button" class="card kpi" onclick="go('console')"><span class="kpi-lbl">LLM Cost</span><span class="kpi-val">$${(S.cost_today||0).toFixed(2)}</span></button>
         </div>
@@ -581,7 +589,7 @@ function render(){
           <div class="card-title">Pipeline Funnel</div>
           <div class="funnel-list">
             ${[["Applied","applied"],["Screening","screening"],["Interview","interview"],["Offer","offer"]].map(([lbl,k])=>{
-              const c = bySt(k); const pct = S.applications.length ? Math.round(100*c/tot) : 0;
+              const c = bySt(k); const pct = realApps.length ? Math.round(100*c/tot) : 0;
               return `<div class="f-row"><div class="f-meta"><span>${lbl}</span><span class="mono">${c} (${pct}%)</span></div><div class="f-track"><div class="f-fill" style="width:${pct}%"></div></div></div>`;
             }).join("")}
           </div>
@@ -594,13 +602,13 @@ function render(){
           </div>
           ${S.decisions.length ? S.decisions.slice(0,5).map(d=>`<div class="list-row">
             <div><div style="font-size:13px;">${humanizeDecision(d)}</div><div style="font-size:12px;color:var(--text-muted);">${d.reason}</div></div>
-            <span class="pill">${d.verdict}</span>
+            <div style="display:flex;gap:6px;align-items:center;">${d.count>1?`<span class="pill">${d.count}x</span>`:""}<span class="pill">${d.verdict}</span></div>
           </div>`).join("") : `<p style="color:var(--text-muted);margin:8px 0 0;">No agent activity yet.</p>`}
         </div>
 
         <div class="card span-12">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h2 class="card-title">Top Matches</h2>
+            <div><h2 class="card-title" style="display:inline;">${topTitle}</h2>${topNote}</div>
             <button type="button" onclick="go('jobs')" style="padding:4px 8px;font-size:12px;">View all →</button>
           </div>
           <div class="table-wrap">
@@ -633,17 +641,21 @@ function render(){
         </tr>`).join("")}
       </tbody></table></div>` : emptyState("briefcase","No matching jobs","No roles match your current filter, or no sources have been fetched yet.","Add Job Manually","$('#addDialog').showModal()"));
   } else if(page === "pipeline"){
-    const cols=["applied","screening","interview","offer","closed"];
-    v.innerHTML = pageHead("Pipeline", "Drag cards across stages or use the dropdown to track callbacks and interviews.", `<button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`) +
+    const cols=["applied","screening","interview","offer","closed","dry_run"];
+    v.innerHTML = pageHead("Pipeline", "Drag cards across stages or use the dropdown to track callbacks and interviews. Dry-run simulations are kept separate.", `<button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`) +
       `<div class="kanban">${cols.map(c=>{
-        const cards = S.applications.filter(a=>a.status===c && (!q||(a.company+a.title).toLowerCase().includes(q)));
+        const cards = S.applications.filter(a => {
+          const st = (a.dry_run || a.status === "dry_run") ? "dry_run" : a.status;
+          return st === c && (!q||(a.company+a.title).toLowerCase().includes(q));
+        });
+        const label = c === "dry_run" ? "DRY-RUN (SIM)" : c.toUpperCase();
         return `<div class="col" data-s="${c}" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="dropCard(event,'${c}',this)">
-          <div class="col-head"><span>${c.toUpperCase()}</span><span class="mono">${cards.length}</span></div>
+          <div class="col-head"><span>${label}</span><span class="mono">${cards.length}</span></div>
           ${cards.map(a=>`<div class="kcard" draggable="true" ondragstart="event.dataTransfer.setData('id','${a.id}')">
-            <div style="display:flex;align-items:center;gap:8px;"><span class="avatar">${mono(a.company)}</span><strong>${a.company}</strong></div>
+            <div style="display:flex;align-items:center;gap:8px;"><span class="avatar">${mono(a.company)}</span><strong>${a.company}</strong>${(a.dry_run||a.status==="dry_run")?'<span class="pill warn" style="margin-left:auto;font-size:10px;">SIM</span>':""}</div>
             <div style="font-size:13px;color:var(--text-muted);margin:8px 0;">${a.title}</div>
             <select aria-label="Stage for ${a.company}" style="width:100%;font-size:12px;padding:4px 8px;" onchange="moveApp('${a.id}',this.value)">
-              ${cols.map(st=>`<option value="${st}" ${st===a.status?'selected':''}>${st}</option>`).join("")}
+              ${cols.map(st=>`<option value="${st}" ${st===((a.dry_run||a.status==="dry_run")?"dry_run":a.status)?'selected':''}>${st}</option>`).join("")}
             </select>
           </div>`).join("")}
         </div>`;

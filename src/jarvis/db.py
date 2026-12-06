@@ -142,8 +142,22 @@ class Store:
             (now(), actor, action, target, verdict, reason, trace_id, int(self.dry_run if dry_run is None else dry_run)),
         )
 
-    def decisions(self, limit: int = 100) -> list[dict]:
-        return [dict(r) for r in self.q("SELECT * FROM decisions_log ORDER BY id DESC LIMIT ?", (limit,))]
+    def decisions(self, limit: int = 100, dedupe: bool = False) -> list[dict]:
+        rows = [dict(r) for r in self.q("SELECT * FROM decisions_log ORDER BY id DESC LIMIT ?", (limit * 3 if dedupe else limit,))]
+        if not dedupe:
+            return rows
+        out: list[dict] = []
+        for r in rows:
+            key = (r.get("actor"), r.get("action"), r.get("target"), r.get("verdict"), r.get("reason"))
+            if out and out[-1]["_key"] == key:
+                out[-1]["count"] += 1
+            else:
+                r["count"] = 1
+                r["_key"] = key
+                out.append(r)
+        for r in out:
+            r.pop("_key", None)
+        return out[:limit]
 
     def add_approval(self, kind: str, subject: str, payload: dict, risk: str = "medium") -> str:
         aid = uuid.uuid4().hex[:8]
@@ -180,9 +194,10 @@ class Store:
     def add_event(self, application_id: str, kind: str, detail: str) -> None:
         self.x("INSERT INTO application_events(application_id,kind,detail,at) VALUES(?,?,?,?)", (application_id, kind, detail, now()))
 
-    def applications(self) -> list[dict]:
+    def applications(self, real_only: bool = False) -> list[dict]:
+        where = "WHERE a.dry_run=0 AND a.status!='dry_run'" if real_only else ""
         return [dict(r) for r in self.q(
-            "SELECT a.*, j.title, j.company, j.url FROM applications a JOIN jobs j ON j.id=a.job_id ORDER BY a.updated_at DESC")]
+            f"SELECT a.*, j.title, j.company, j.url FROM applications a JOIN jobs j ON j.id=a.job_id {where} ORDER BY a.updated_at DESC")]
 
     def applications_today(self, tier: str | None = None) -> int:
         day = now()[:10]
