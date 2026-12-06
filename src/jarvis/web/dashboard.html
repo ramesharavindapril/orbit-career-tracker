@@ -7,151 +7,192 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
 <style>
   :root {
-    --bg:#06090F; --s1:rgba(15,21,33,.88); --s2:#131B2B; --s3:#1B253A;
-    --b:rgba(255,255,255,.08); --b-hi:rgba(56,189,248,.42);
-    --t:#F1F5F9; --m:#8B9BB4; --cy:#38BDF8; --vi:#A78BFA; --ok:#34D399; --wa:#FBBF24; --er:#F87171;
-    --shadow: 0 12px 40px -12px rgba(0,0,0,.65);
+    --bg:#06090F; --s1:#0D131F; --s2:#131B2B; --s3:#1B253A;
+    --b:rgba(255,255,255,.09); --b-hi:rgba(56,189,248,.48);
+    --t:#F1F5F9; --m:#8B9BB4; --cy:#38BDF8; --vi:#A78BFA; --ok:#34D399; --wa:#FBBF24; --er:#EF4444;
+    --r-ctrl:8px; --r-card:12px;
+    --shadow: 0 12px 32px -12px rgba(0,0,0,.65);
   }
   [data-theme="light"] {
-    --bg:#F6F8FC; --s1:rgba(255,255,255,.92); --s2:#EDF2F9; --s3:#E2EAF5;
-    --b:rgba(15,23,42,.10); --b-hi:rgba(8,145,178,.45);
+    --bg:#F6F8FC; --s1:#FFFFFF; --s2:#EDF2F9; --s3:#E2EAF5;
+    --b:rgba(15,23,42,.10); --b-hi:rgba(2,132,199,.45);
     --t:#0F172A; --m:#475569; --cy:#0284C7; --vi:#7C3AED; --ok:#059669; --wa:#D97706; --er:#DC2626;
-    --shadow: 0 10px 30px -12px rgba(15,23,42,.12);
+    --shadow: 0 10px 28px -12px rgba(15,23,42,.12);
   }
   * { box-sizing:border-box; }
+  :focus-visible { outline:2px solid var(--cy); outline-offset:2px; }
   body {
     margin:0; font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
     background-color:var(--bg);
     background-image:
-      radial-gradient(ellipse 70rem 32rem at 80% -8rem, rgba(56,189,248,.11), transparent 65%),
-      radial-gradient(ellipse 45rem 24rem at 15% 100%, rgba(167,139,250,.08), transparent 65%),
+      radial-gradient(ellipse 68rem 30rem at 82% -8rem, rgba(56,189,248,.09), transparent 65%),
       radial-gradient(var(--b) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 24px 24px;
+    background-size: 100% 100%, 24px 24px;
     color:var(--t); display:flex; min-height:100vh; -webkit-font-smoothing:antialiased;
   }
   aside {
-    width:248px; background:var(--s1); backdrop-filter:blur(16px); border-right:1px solid var(--b);
-    padding:18px 12px; display:flex; flex-direction:column; gap:6px; position:sticky; top:0; height:100vh;
+    width:248px; background:var(--s1); border-right:1px solid var(--b);
+    padding:16px 12px; display:flex; flex-direction:column; gap:16px; position:sticky; top:0; height:100vh; overflow-y:auto;
   }
-  .brand { font-weight:800; font-size:1.06rem; letter-spacing:.09em; padding:6px 10px 16px; display:flex; align-items:center; gap:11px; }
-  .brand small { display:block; font-size:.66rem; letter-spacing:.03em; color:var(--m); font-weight:500; margin-top:1px; }
+  .brand { font-weight:800; font-size:1.04rem; letter-spacing:.08em; padding:4px 8px; display:flex; align-items:center; gap:12px; }
+  .brand small { display:block; font-size:.66rem; letter-spacing:.03em; color:var(--m); font-weight:500; margin-top:2px; }
   .orb {
     width:12px; height:12px; border-radius:50%;
     background:linear-gradient(135deg,var(--cy),var(--vi));
-    box-shadow:0 0 16px var(--cy), 0 0 4px #fff; animation:pulse 2.4s infinite; flex-shrink:0;
+    box-shadow:0 0 14px var(--cy); animation:pulse 2.4s infinite; flex-shrink:0;
   }
   @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.18);opacity:.65} }
   @media (prefers-reduced-motion:reduce){ .orb{animation:none;} }
-  nav { display:flex; flex-direction:column; gap:3px; }
+  .nav-group { display:flex; flex-direction:column; gap:4px; }
+  .nav-label { font-size:.66rem; font-weight:700; letter-spacing:.08em; color:var(--m); text-transform:uppercase; padding:0 10px 4px; }
   nav button {
     width:100%; text-align:left; background:transparent; color:var(--m); border:1px solid transparent;
-    padding:9px 12px; border-radius:10px; cursor:pointer; font:inherit; font-size:.875rem; font-weight:500;
-    transition:all .15s ease; display:flex; justify-content:space-between; align-items:center;
+    padding:8px 10px; border-radius:var(--r-ctrl); cursor:pointer; font:inherit; font-size:.86rem; font-weight:500;
+    transition:all .15s ease; display:flex; justify-content:space-between; align-items:center; gap:8px;
   }
+  nav button .nl { display:flex; align-items:center; gap:9px; }
+  nav button svg { width:16px; height:16px; flex-shrink:0; }
   nav button:hover { background:var(--s2); color:var(--t); }
   nav button.active {
-    background:linear-gradient(90deg, rgba(56,189,248,.13), rgba(167,139,250,.06));
+    background:linear-gradient(90deg, rgba(56,189,248,.13), rgba(167,139,250,.05));
     border-color:var(--b-hi); color:var(--t); font-weight:600;
   }
-  .side-foot { margin-top:auto; padding:10px; border-top:1px solid var(--b); font-size:.74rem; color:var(--m); display:flex; justify-content:space-between; align-items:center; }
+  .side-foot { margin-top:auto; padding:12px 8px 4px; border-top:1px solid var(--b); font-size:.75rem; color:var(--m); display:flex; justify-content:space-between; align-items:center; }
   .main { flex:1; display:flex; flex-direction:column; min-width:0; }
   header {
-    display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 24px;
-    border-bottom:1px solid var(--b); background:var(--s1); backdrop-filter:blur(16px);
-    position:sticky; top:0; z-index:10;
+    display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:12px 24px;
+    border-bottom:1px solid var(--b); background:var(--s1); position:sticky; top:0; z-index:10;
   }
-  .pill { font-size:.74rem; padding:4px 10px; border-radius:999px; border:1px solid var(--b); background:var(--s2); font-weight:600; letter-spacing:.01em; }
+  .pill { font-size:.74rem; padding:4px 10px; border-radius:999px; border:1px solid var(--b); background:var(--s2); font-weight:600; display:inline-flex; align-items:center; gap:6px; }
   .pill.ok { border-color:rgba(52,211,153,.35); color:var(--ok); background:rgba(52,211,153,.08); }
   .pill.warn { border-color:rgba(251,191,36,.4); color:var(--wa); background:rgba(251,191,36,.08); }
-  .pill.kill { border-color:rgba(248,113,113,.45); color:var(--er); background:rgba(248,113,113,.08); cursor:pointer; }
   button,input,select,textarea {
     font:inherit; color:var(--t); background:var(--s2); border:1px solid var(--b);
-    border-radius:9px; padding:8px 12px; transition:all .15s ease;
+    border-radius:var(--r-ctrl); padding:8px 12px; transition:all .15s ease;
   }
-  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--cy); box-shadow:0 0 0 3px rgba(56,189,248,.14); }
-  button { cursor:pointer; font-weight:500; }
+  button { cursor:pointer; font-weight:500; display:inline-flex; align-items:center; gap:6px; }
   button:hover { border-color:var(--b-hi); background:var(--s3); }
   button.primary {
     background:linear-gradient(135deg,var(--cy),#60A5FA); color:#041824; border-color:transparent; font-weight:700;
-    box-shadow:0 4px 14px -4px rgba(56,189,248,.45);
   }
-  button.primary:hover { filter:brightness(1.07); transform:translateY(-1px); }
-  .kbd { font-family:"JetBrains Mono",monospace; font-size:.7rem; padding:2px 6px; border-radius:6px; border:1px solid var(--b); background:var(--s3); color:var(--m); }
-  .content { padding:24px; display:grid; gap:18px; max-width:1400px; width:100%; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); gap:14px; }
+  button.primary:hover { filter:brightness(1.06); }
+  button.danger {
+    background:var(--er); color:#FFFFFF; border-color:transparent; font-weight:700;
+  }
+  button.danger:hover { filter:brightness(1.08); }
+  button.icon-btn { padding:8px; width:36px; height:36px; justify-content:center; }
+  .dry-toggle { display:inline-flex; align-items:center; gap:8px; font-size:.78rem; font-weight:600; padding:6px 10px; }
+  .dry-dot { width:8px; height:8px; border-radius:50%; background:var(--wa); }
+  .dry-toggle.live .dry-dot { background:var(--ok); }
+  .search-combo {
+    margin-left:auto; display:flex; align-items:center; gap:8px; background:var(--s2);
+    border:1px solid var(--b); border-radius:var(--r-ctrl); padding:4px 8px 4px 12px; min-width:260px;
+  }
+  .search-combo:focus-within { border-color:var(--cy); }
+  .search-combo input { border:0; background:transparent; padding:4px 0; width:100%; outline:none; }
+  .search-combo input:focus-visible { outline:none; }
+  .kbd { font-family:"JetBrains Mono",monospace; font-size:.7rem; padding:2px 6px; border-radius:6px; border:1px solid var(--b); background:var(--s3); color:var(--m); cursor:pointer; }
+  .content { padding:24px; display:grid; gap:24px; max-width:1400px; width:100%; }
+  .page-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:16px; }
+  .page-head h1 { margin:0; font-size:1.45rem; font-weight:700; letter-spacing:-.02em; }
+  .page-head p { margin:4px 0 0; color:var(--m); font-size:.88rem; }
+  .page-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); gap:16px; }
   .card {
-    background:var(--s1); backdrop-filter:blur(12px); border:1px solid var(--b); border-radius:14px; padding:18px;
+    background:var(--s1); border:1px solid var(--b); border-radius:var(--r-card); padding:16px;
     box-shadow:var(--shadow); transition:border-color .15s, transform .15s;
   }
   .card.clickable { cursor:pointer; }
   .card.clickable:hover { border-color:var(--b-hi); transform:translateY(-2px); }
-  .card strong.big { font-size:1.95rem; font-weight:800; letter-spacing:-.03em; background:linear-gradient(135deg,var(--t),var(--cy)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; display:block; margin-bottom:3px; }
+  .card strong.big { font-size:1.85rem; font-weight:800; letter-spacing:-.03em; color:var(--cy); display:block; margin-bottom:4px; }
   .card span.lbl { color:var(--m); font-size:.8rem; font-weight:500; }
   .mono { font-family:"JetBrains Mono",monospace; font-size:.8rem; }
-  .toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
-  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
   .chip { font-size:.74rem; padding:4px 10px; border-radius:999px; background:var(--s2); border:1px solid var(--b); font-weight:500; }
   .chip.hit { border-color:rgba(52,211,153,.38); color:var(--ok); background:rgba(52,211,153,.07); }
   .chip.miss { border-color:rgba(251,191,36,.38); color:var(--wa); background:rgba(251,191,36,.07); }
   .avatar {
-    width:28px; height:28px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center;
+    width:28px; height:28px; border-radius:var(--r-ctrl); display:inline-flex; align-items:center; justify-content:center;
     font-size:.72rem; font-weight:700; font-family:"JetBrains Mono",monospace;
-    background:linear-gradient(135deg,rgba(56,189,248,.18),rgba(167,139,250,.18)); border:1px solid var(--b); color:var(--cy); flex-shrink:0;
+    background:rgba(56,189,248,.14); border:1px solid var(--b); color:var(--cy); flex-shrink:0;
   }
   table { width:100%; border-collapse:collapse; font-size:.87rem; }
-  th,td { padding:11px 12px; border-bottom:1px solid var(--b); text-align:left; }
+  th,td { padding:12px; border-bottom:1px solid var(--b); text-align:left; }
   th { color:var(--m); font-weight:600; font-size:.74rem; text-transform:uppercase; letter-spacing:.06em; }
-  tr.row-click { cursor:pointer; transition:background .12s; }
+  tr.row-click { cursor:pointer; }
   tr.row-click:hover td { background:rgba(56,189,248,.05); }
-  .kanban { display:grid; grid-template-columns:repeat(5,minmax(215px,1fr)); gap:12px; overflow-x:auto; padding-bottom:6px; }
-  .col { background:var(--s1); border:1px solid var(--b); border-radius:14px; padding:12px; min-height:380px; }
+  .kanban { display:grid; grid-template-columns:repeat(5,minmax(215px,1fr)); gap:16px; overflow-x:auto; padding-bottom:8px; }
+  .col { background:var(--s1); border:1px solid var(--b); border-radius:var(--r-card); padding:12px; min-height:380px; }
   .col.over { outline:2px dashed var(--cy); }
-  .col-head { display:flex; justify-content:space-between; align-items:center; font-size:.74rem; color:var(--m); font-weight:700; letter-spacing:.07em; padding-bottom:10px; border-bottom:1px solid var(--b); }
-  .kcard { background:var(--s2); border:1px solid var(--b); border-radius:11px; padding:11px; margin-top:9px; cursor:grab; transition:border-color .15s; }
+  .col-head { display:flex; justify-content:space-between; align-items:center; font-size:.74rem; color:var(--m); font-weight:700; letter-spacing:.07em; padding-bottom:8px; border-bottom:1px solid var(--b); }
+  .kcard { background:var(--s2); border:1px solid var(--b); border-radius:var(--r-ctrl); padding:12px; margin-top:8px; cursor:grab; }
   .kcard:hover { border-color:var(--b-hi); }
-  .funnel { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:12px; }
-  .fstep { background:var(--s2); border:1px solid var(--b); border-radius:11px; padding:12px; }
-  .fbar { height:6px; border-radius:99px; background:var(--s3); margin-top:10px; overflow:hidden; }
+  .funnel { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:12px; }
+  .fstep { background:var(--s2); border:1px solid var(--b); border-radius:var(--r-ctrl); padding:12px; }
+  .fbar { height:6px; border-radius:99px; background:var(--s3); margin-top:8px; overflow:hidden; }
   .fbar > div { height:100%; background:linear-gradient(90deg,var(--cy),var(--vi)); border-radius:99px; }
+  .empty { text-align:center; padding:40px 24px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+  .empty .e-icon { width:44px; height:44px; border-radius:12px; background:var(--s2); border:1px solid var(--b); display:flex; align-items:center; justify-content:center; color:var(--cy); }
+  .empty p { margin:0; color:var(--m); max-width:420px; font-size:.88rem; }
   .drawer-bg { position:fixed; inset:0; background:rgba(0,0,0,.6); backdrop-filter:blur(4px); z-index:30; display:none; justify-content:flex-end; }
   .drawer-bg.open { display:flex; }
-  .drawer { width:min(480px,100%); background:var(--s1); backdrop-filter:blur(20px); border-left:1px solid var(--b); height:100%; padding:22px; overflow-y:auto; display:flex; flex-direction:column; gap:14px; }
-  dialog { background:var(--s1); backdrop-filter:blur(20px); color:var(--t); border:1px solid var(--b); border-radius:14px; padding:20px; width:min(500px,calc(100% - 24px)); box-shadow:var(--shadow); }
+  .drawer { width:min(480px,100%); background:var(--s1); border-left:1px solid var(--b); height:100%; padding:24px; overflow-y:auto; display:flex; flex-direction:column; gap:16px; }
+  dialog { background:var(--s1); color:var(--t); border:1px solid var(--b); border-radius:var(--r-card); padding:24px; width:min(480px,calc(100% - 24px)); box-shadow:var(--shadow); }
   dialog::backdrop { background:rgba(0,0,0,.68); backdrop-filter:blur(3px); }
-  .palette-list { list-style:none; padding:0; margin:10px 0 0; display:grid; gap:4px; max-height:280px; overflow:auto; }
-  .palette-list button { width:100%; text-align:left; display:flex; justify-content:space-between; background:var(--s2); }
-  .toast { position:fixed; right:20px; bottom:20px; background:var(--s2); border:1px solid var(--cy); color:var(--t); padding:10px 16px; border-radius:11px; font-size:.85rem; z-index:40; display:none; box-shadow:var(--shadow); }
-  @media (max-width:860px){ body{flex-direction:column;} aside{width:100%;height:auto;position:static;flex-direction:row;overflow-x:auto;} nav{flex-direction:row;} .side-foot{display:none;} .funnel{grid-template-columns:1fr 1fr;} }
+  .palette-list { list-style:none; padding:0; margin:12px 0 0; display:grid; gap:4px; max-height:280px; overflow:auto; }
+  .palette-list button { width:100%; text-align:left; justify-content:space-between; background:var(--s2); }
+  .toast { position:fixed; right:24px; bottom:24px; background:var(--s2); border:1px solid var(--cy); color:var(--t); padding:12px 16px; border-radius:var(--r-ctrl); font-size:.85rem; z-index:40; display:none; box-shadow:var(--shadow); }
+  @media (max-width:860px){ body{flex-direction:column;} aside{width:100%;height:auto;position:static;flex-direction:row;overflow-x:auto;} .nav-group{flex-direction:row;} .nav-label,.side-foot{display:none;} .funnel{grid-template-columns:1fr 1fr;} }
 </style>
 </head>
 <body>
 <aside>
   <div class="brand"><span class="orb" id="orb"></span><div>ORBIT<small>Career Mission Control</small></div></div>
   <nav id="nav">
-    <button data-p="home" class="active"><span>Command Center</span></button>
-    <button data-p="approvals"><span>Approvals</span><span class="kbd" id="appBadge">0</span></button>
-    <button data-p="jobs"><span>Jobs</span></button>
-    <button data-p="pipeline"><span>Pipeline</span></button>
-    <button data-p="inbox"><span>Inbox</span></button>
-    <button data-p="interviews"><span>Interviews</span></button>
-    <button data-p="mock"><span>Mock Interview</span></button>
-    <button data-p="analytics"><span>Analytics &amp; Offers</span></button>
-    <button data-p="console"><span>Agent Console</span></button>
-    <button data-p="settings"><span>Settings &amp; Policy</span></button>
+    <div class="nav-group">
+      <div class="nav-label">Overview</div>
+      <button data-p="home" class="active"><span class="nl"><i data-lucide="layout-dashboard"></i>Command Center</span></button>
+      <button data-p="approvals"><span class="nl"><i data-lucide="shield-check"></i>Approvals</span><span class="kbd" id="appBadge">0</span></button>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Pipeline</div>
+      <button data-p="jobs"><span class="nl"><i data-lucide="briefcase"></i>Jobs</span></button>
+      <button data-p="pipeline"><span class="nl"><i data-lucide="kanban"></i>Pipeline</span></button>
+      <button data-p="inbox"><span class="nl"><i data-lucide="mail"></i>Inbox</span></button>
+      <button data-p="interviews"><span class="nl"><i data-lucide="calendar"></i>Interviews</span></button>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Prep &amp; Insights</div>
+      <button data-p="mock"><span class="nl"><i data-lucide="mic"></i>Mock Interview</span></button>
+      <button data-p="analytics"><span class="nl"><i data-lucide="bar-chart-3"></i>Analytics &amp; Offers</span></button>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">System</div>
+      <button data-p="console"><span class="nl"><i data-lucide="terminal"></i>Agent Console</span></button>
+      <button data-p="settings"><span class="nl"><i data-lucide="settings"></i>Settings &amp; Policy</span></button>
+    </div>
   </nav>
-  <div class="side-foot"><span>Ramesh Aravind</span><span class="kbd">⌘K</span></div>
+  <div class="side-foot"><span>Ramesh Aravind</span><span class="mono">30d notice</span></div>
 </aside>
 
 <div class="main">
   <header>
     <span class="pill ok" id="statusPill">Orbit: Ready</span>
-    <span class="pill warn" id="dryPill">DRY-RUN ON</span>
-    <button class="pill kill" id="killBtn" type="button">STOP (Kill Switch)</button>
-    <input id="cmd" type="search" placeholder="Search jobs, companies… (or press ⌘K)" style="margin-left:auto;min-width:240px;" />
-    <button id="paletteBtn" type="button" title="Command Palette">⌘K</button>
-    <button id="themeBtn" type="button">Theme</button>
+    <button type="button" class="dry-toggle" id="dryBtn" title="Dry-run prevents real submissions and external sends">
+      <span class="dry-dot"></span><span id="dryText">DRY-RUN ON</span>
+    </button>
+    <button class="danger" id="killBtn" type="button"><i data-lucide="octagon-alert" style="width:15px;height:15px;"></i><span>Kill Switch</span></button>
+    <div class="search-combo">
+      <i data-lucide="search" style="width:15px;height:15px;color:var(--m);flex-shrink:0;"></i>
+      <input id="cmd" type="search" placeholder="Filter jobs or run command…" aria-label="Search or command" />
+      <button type="button" class="kbd" id="paletteBtn" title="Open Command Palette (Cmd+K)">⌘K</button>
+    </div>
+    <button id="themeBtn" class="icon-btn" type="button" aria-label="Toggle light or dark theme" title="Toggle theme">
+      <i data-lucide="sun-moon" style="width:16px;height:16px;"></i>
+    </button>
   </header>
   <main class="content" id="view"></main>
 </div>
@@ -162,7 +203,7 @@
 
 <dialog id="addDialog">
   <h3 style="margin:0 0 12px;">Log New Job Application</h3>
-  <form id="addForm" style="display:grid;gap:10px;">
+  <form id="addForm" style="display:grid;gap:12px;">
     <input name="company" placeholder="Company (e.g. Postman)" required />
     <input name="role" placeholder="Role (e.g. Senior SDET)" required />
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -181,6 +222,15 @@
   </form>
 </dialog>
 
+<dialog id="killDialog">
+  <h3 style="margin:0 0 8px;color:var(--er);">Activate Global Kill Switch?</h3>
+  <p style="margin:0 0 16px;color:var(--m);font-size:.9rem;">All automated digests, Gmail polling actions, and appliers will halt immediately until you resume Orbit.</p>
+  <div style="display:flex;gap:8px;justify-content:flex-end;">
+    <button type="button" onclick="document.getElementById('killDialog').close()">Cancel</button>
+    <button type="button" class="danger" id="confirmKillBtn">Activate Kill Switch</button>
+  </div>
+</dialog>
+
 <dialog id="paletteDialog">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
     <strong>Command Palette</strong><button type="button" onclick="document.getElementById('paletteDialog').close()">Esc</button>
@@ -197,7 +247,9 @@ let A = {sources:[],skill_gaps:[],stale:[],skip_patterns:{}};
 let page = "home";
 const $ = s => document.querySelector(s);
 const mono = c => (c||"??").replace(/[^A-Za-z]/g,"").slice(0,2).toUpperCase() || "JB";
+const icon = name => `<i data-lucide="${name}" style="width:18px;height:18px;"></i>`;
 
+function refreshIcons(){ if(window.lucide?.createIcons) window.lucide.createIcons(); }
 function toast(msg){
   const t = $("#toast"); t.textContent = msg; t.style.display = "block";
   clearTimeout(t._tm); t._tm = setTimeout(() => t.style.display = "none", 3200);
@@ -210,11 +262,11 @@ async function refresh(){
   ]);
   S = st; A = an;
   $("#appBadge").textContent = S.approvals.length;
-  $("#dryPill").textContent = S.dry_run ? "DRY-RUN ON" : "LIVE MODE";
-  $("#dryPill").className = "pill " + (S.dry_run ? "warn" : "ok");
-  $("#killBtn").textContent = S.killed ? "KILLED (Resume)" : "STOP (Kill Switch)";
+  $("#dryText").textContent = S.dry_run ? "DRY-RUN ON" : "LIVE MODE";
+  $("#dryBtn").classList.toggle("live", !S.dry_run);
+  $("#killBtn").innerHTML = S.killed ? `<span>Resume Orbit</span>` : `<i data-lucide="octagon-alert" style="width:15px;height:15px;"></i><span>Kill Switch</span>`;
   $("#statusPill").textContent = S.killed ? "Orbit: PAUSED" : "Orbit: Ready";
-  $("#statusPill").className = "pill " + (S.killed ? "kill" : "ok");
+  $("#statusPill").className = "pill " + (S.killed ? "warn" : "ok");
   render();
 }
 
@@ -222,6 +274,18 @@ function go(p){
   page = p;
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.p === p));
   render();
+}
+
+function pageHead(title, desc, actionsHtml=""){
+  return `<div class="page-head"><div><h1>${title}</h1><p>${desc}</p></div><div class="page-actions">${actionsHtml}</div></div>`;
+}
+function emptyState(lucideName, title, desc, ctaLabel, ctaAction){
+  return `<div class="card empty">
+    <div class="e-icon">${icon(lucideName)}</div>
+    <strong>${title}</strong>
+    <p>${desc}</p>
+    <button class="primary" type="button" onclick="${ctaAction}">${ctaLabel}</button>
+  </div>`;
 }
 
 function fitRing(score){
@@ -247,13 +311,13 @@ function openDrawer(jobId){
       <span class="pill">${(j.sources||[j.source]).join(", ")}</span>
       <button onclick="$('#drawerBg').classList.remove('open')">Close ✕</button>
     </div>
-    <div style="display:flex;gap:14px;align-items:center;">
+    <div style="display:flex;gap:16px;align-items:center;">
       ${fitRing(sc.fit)}
       <div><h2 style="margin:0;font-size:1.15rem;">${j.title}</h2><div style="color:var(--m)">${j.company} · ${j.location || "India"}</div></div>
     </div>
     <div class="card"><strong>Fit Reason</strong><div style="color:var(--m);margin-top:4px;">${sc.reason}</div></div>
-    <div><strong>Matched Skills</strong><div class="chips" style="margin-top:6px;">${matched.map(s=>`<span class="chip hit">✓ ${s}</span>`).join("") || '<span class="chip">None</span>'}</div></div>
-    <div><strong>Missing Skills</strong><div class="chips" style="margin-top:6px;">${missing.map(s=>`<span class="chip miss">✗ ${s}</span>`).join("") || '<span class="chip">None</span>'}</div></div>
+    <div><strong>Matched Skills</strong><div class="chips" style="margin-top:8px;">${matched.map(s=>`<span class="chip hit">✓ ${s}</span>`).join("") || '<span class="chip">None</span>'}</div></div>
+    <div><strong>Missing Skills</strong><div class="chips" style="margin-top:8px;">${missing.map(s=>`<span class="chip miss">✗ ${s}</span>`).join("") || '<span class="chip">None</span>'}</div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <a href="${j.url}" target="_blank"><button class="primary" type="button">Open Listing ↗</button></a>
       <button type="button" onclick="copyDM(\`${dm.replace(/`/g,"'")}\`)">Copy Tailored DM</button>
@@ -286,12 +350,12 @@ async function evalMockA(){
   if(!answer.trim()) return toast("Write an answer first");
   const ev = await fetch("/api/mock/evaluate", {method:"POST", body:JSON.stringify({role, category, question, answer})}).then(x=>x.json());
   $("#mEvalCard").innerHTML = `
-    <div style="display:flex;gap:14px;align-items:center;margin-bottom:10px;">
+    <div style="display:flex;gap:16px;align-items:center;margin-bottom:12px;">
       ${fitRing(ev.score)}
       <div><strong>Evaluation Score: ${ev.score}/100</strong><div style="color:var(--m);font-size:.85rem;">${role} · ${category}</div></div>
     </div>
-    <div><strong>Strengths</strong><div class="chips" style="margin:6px 0 10px;">${(ev.strengths||[]).map(s=>`<span class="chip hit">✓ ${s}</span>`).join("")}</div></div>
-    <div><strong>Missing Signals</strong><div class="chips" style="margin:6px 0 10px;">${(ev.gaps||[]).map(g=>`<span class="chip miss">⚠ ${g}</span>`).join("")}</div></div>
+    <div><strong>Strengths</strong><div class="chips" style="margin:8px 0 12px;">${(ev.strengths||[]).map(s=>`<span class="chip hit">✓ ${s}</span>`).join("")}</div></div>
+    <div><strong>Missing Signals</strong><div class="chips" style="margin:8px 0 12px;">${(ev.gaps||[]).map(g=>`<span class="chip miss">⚠ ${g}</span>`).join("")}</div></div>
     <div style="margin-bottom:8px;"><strong>Follow-Up Pressure Test:</strong> <span style="color:var(--cy);">${ev.follow_up||""}</span></div>
     <div><strong>Refined STAR Framing:</strong><p style="color:var(--m);margin:4px 0 0;">${ev.improved_star||""}</p></div>`;
   $("#mEvalCard").style.display = "block"; toast("Mock answer evaluated");
@@ -305,19 +369,19 @@ function render(){
 
   if(page === "home"){
     const ig = S.integrations || {};
-    v.innerHTML = `
-      <div class="card toolbar">
+    const lastDec = S.decisions[0];
+    const nextIv = S.interviews[0];
+    v.innerHTML = pageHead(
+      "Command Center",
+      "Real-time overview of your job pipeline, policy guardrails, and daily automation.",
+      `<button onclick="pollGmail()">Poll Gmail</button><button onclick="runDigest()">Send Digest</button><button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`
+    ) + `
+      <div class="card">
         <div class="chips">
           <span class="chip ${ig.gmail?.token_present?'hit':'miss'}">Gmail OAuth ${ig.gmail?.token_present?'✓':'Pending'}</span>
           <span class="chip ${ig.telegram?.configured?'hit':'miss'}">Telegram @RamAravBot ${ig.telegram?.configured?'✓':'Pending'}</span>
           <span class="chip hit">LLM: ${(ig.llm?.provider||'gemini').toUpperCase()} ✓</span>
           <span class="chip">${S.dry_run?'Dry-Run Guard ON':'Live Apply ON'}</span>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button onclick="pollGmail()">Poll Gmail</button>
-          <button onclick="runDigest()">Send Digest</button>
-          <button onclick="go('mock')">Practice Mock</button>
-          <button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>
         </div>
       </div>
 
@@ -325,8 +389,23 @@ function render(){
         <div class="card clickable" onclick="go('approvals')"><strong class="big">${S.approvals.length}</strong><span class="lbl">Needs your decision</span></div>
         <div class="card clickable" onclick="go('jobs')"><strong class="big">${S.jobs.length}</strong><span class="lbl">Tracked jobs</span></div>
         <div class="card clickable" onclick="go('pipeline')"><strong class="big">${S.applications.length}</strong><span class="lbl">Active pipeline</span></div>
-        <div class="card clickable" onclick="go('interviews')"><strong class="big">${S.interviews.length}</strong><span class="lbl">Interviews</span></div>
+        <div class="card clickable" onclick="go('interviews')"><strong class="big">${S.interviews.length}</strong><span class="lbl">Upcoming interviews</span></div>
         <div class="card"><strong class="big mono">$${(S.cost_today||0).toFixed(4)}</strong><span class="lbl">LLM cost today</span></div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <strong>Pipeline Summary</strong>
+          <p class="mono" style="color:var(--m);margin:8px 0 0;">Applied ${bySt('applied')} · Screening ${bySt('screening')} · Interview ${bySt('interview')} · Offer ${bySt('offer')}</p>
+        </div>
+        <div class="card clickable" onclick="go('interviews')">
+          <strong>Next Interview</strong>
+          <p style="color:var(--m);margin:8px 0 0;">${nextIv ? `${nextIv.title} @ ${nextIv.company} (${nextIv.starts_at.slice(0,10)})` : "None scheduled — practice in Mock Studio →"}</p>
+        </div>
+        <div class="card clickable" onclick="go('console')">
+          <strong>Last Agent Action</strong>
+          <p style="color:var(--m);margin:8px 0 0;">${lastDec ? `${lastDec.actor}.${lastDec.action} → ${lastDec.verdict}` : "System idle — poll Gmail or run a digest"}</p>
+        </div>
       </div>
 
       <div class="card">
@@ -337,62 +416,51 @@ function render(){
             return `<div class="fstep"><div style="display:flex;justify-content:space-between;"><span>${lbl}</span><strong class="mono">${c}</strong></div><div class="fbar"><div style="width:${pct}%"></div></div></div>`;
           }).join("")}
         </div>
-      </div>
-
-      <div class="card">
-        <strong>Recent Agent Decisions</strong>
-        <table><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Verdict</th><th>Reason</th></tr></thead><tbody>
-          ${S.decisions.slice(0,8).map(d=>`<tr><td class="mono">${d.at.slice(11,19)}</td><td>${d.actor}</td><td>${d.action}</td><td><span class="pill">${d.verdict}</span></td><td>${d.reason}</td></tr>`).join("") || '<tr><td colspan="5" style="color:var(--m)">No agent decisions logged yet.</td></tr>'}
-        </tbody></table>
       </div>`;
   } else if(page === "approvals"){
-    v.innerHTML = S.approvals.length ? S.approvals.map(a=>`<div class="card">
-      <strong>${a.kind.toUpperCase()}: ${a.subject}</strong> <span class="pill warn">${a.risk}</span>
-      <pre class="mono" style="white-space:pre-wrap">${JSON.stringify(a.payload,null,2)}</pre>
-      <button class="primary" onclick="act('${a.id}','approve')">Approve</button>
-      <button onclick="act('${a.id}','reject')">Reject</button>
-    </div>`).join("") : `<div class="card">No pending approvals right now.</div>`;
+    v.innerHTML = pageHead("Approvals Queue", "High-risk actions, sensitive recruiter replies, and resume diffs waiting for sign-off.") +
+      (S.approvals.length ? S.approvals.map(a=>`<div class="card">
+        <strong>${a.kind.toUpperCase()}: ${a.subject}</strong> <span class="pill warn">${a.risk}</span>
+        <pre class="mono" style="white-space:pre-wrap">${JSON.stringify(a.payload,null,2)}</pre>
+        <button class="primary" onclick="act('${a.id}','approve')">Approve</button>
+        <button onclick="act('${a.id}','reject')">Reject</button>
+      </div>`).join("") : emptyState("shield-check","All caught up","No high-risk actions or sensitive replies need your approval right now.","Browse Tracked Jobs","go('jobs')"));
   } else if(page === "jobs"){
     const rows = S.jobs.filter(j=>!q||(j.title+j.company+j.location).toLowerCase().includes(q));
-    v.innerHTML = `<div class="card">
-      <div class="toolbar" style="margin-bottom:10px;">
-        <strong>Tracked Jobs (${rows.length})</strong>
-        <button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>
-      </div>
-      <table><thead><tr><th>Fit</th><th>Company</th><th>Role</th><th>Location</th><th>Salary</th><th>Source</th></tr></thead><tbody>
-      ${rows.map(j=>`<tr class="row-click" onclick="openDrawer('${j.id}')">
-        <td class="mono" style="color:var(--cy);font-weight:700;">${j.score?j.score.fit:"-"}</td>
-        <td><div style="display:flex;align-items:center;gap:9px;"><span class="avatar">${mono(j.company)}</span><strong>${j.company}</strong></div></td>
-        <td>${j.title}</td><td>${j.location}</td><td>${j.salary_text||"Undisclosed"}</td><td><span class="pill">${(j.sources||[j.source]).join(", ")}</span></td>
-      </tr>`).join("")}
-    </tbody></table></div>`;
+    v.innerHTML = pageHead("Jobs", "Scored roles matched against your Senior SDET profile. Click any row for fit breakdown and DM templates.", `<button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`) +
+      (rows.length ? `<div class="card"><table><thead><tr><th>Fit</th><th>Company</th><th>Role</th><th>Location</th><th>Salary</th><th>Source</th></tr></thead><tbody>
+        ${rows.map(j=>`<tr class="row-click" onclick="openDrawer('${j.id}')">
+          <td class="mono" style="color:var(--cy);font-weight:700;">${j.score?j.score.fit:"-"}</td>
+          <td><div style="display:flex;align-items:center;gap:8px;"><span class="avatar">${mono(j.company)}</span><strong>${j.company}</strong></div></td>
+          <td>${j.title}</td><td>${j.location}</td><td>${j.salary_text||"Undisclosed"}</td><td><span class="pill">${(j.sources||[j.source]).join(", ")}</span></td>
+        </tr>`).join("")}
+      </tbody></table></div>` : emptyState("briefcase","No matching jobs","No roles match your current filter, or no sources have been fetched yet.","Add Job Manually","$('#addDialog').showModal()"));
   } else if(page === "pipeline"){
     const cols=["applied","screening","interview","offer","closed"];
-    v.innerHTML = `<div class="kanban">${cols.map(c=>{
-      const cards = S.applications.filter(a=>a.status===c && (!q||(a.company+a.title).toLowerCase().includes(q)));
-      return `<div class="col" data-s="${c}" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="dropCard(event,'${c}',this)">
-        <div class="col-head"><span>${c.toUpperCase()}</span><span class="mono">${cards.length}</span></div>
-        ${cards.map(a=>`<div class="kcard" draggable="true" ondragstart="event.dataTransfer.setData('id','${a.id}')">
-          <div style="display:flex;align-items:center;gap:8px;"><span class="avatar">${mono(a.company)}</span><strong>${a.company}</strong></div>
-          <div style="font-size:.82rem;color:var(--m);margin:6px 0 8px;">${a.title}</div>
-          <select style="width:100%;font-size:.76rem;padding:4px 6px;" onchange="moveApp('${a.id}',this.value)">
-            ${cols.map(st=>`<option value="${st}" ${st===a.status?'selected':''}>${st}</option>`).join("")}
-          </select>
-        </div>`).join("")}
-      </div>`;
-    }).join("")}</div>`;
+    v.innerHTML = pageHead("Pipeline", "Drag cards across stages or use the dropdown to track callbacks and interviews.", `<button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`) +
+      `<div class="kanban">${cols.map(c=>{
+        const cards = S.applications.filter(a=>a.status===c && (!q||(a.company+a.title).toLowerCase().includes(q)));
+        return `<div class="col" data-s="${c}" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="dropCard(event,'${c}',this)">
+          <div class="col-head"><span>${c.toUpperCase()}</span><span class="mono">${cards.length}</span></div>
+          ${cards.map(a=>`<div class="kcard" draggable="true" ondragstart="event.dataTransfer.setData('id','${a.id}')">
+            <div style="display:flex;align-items:center;gap:8px;"><span class="avatar">${mono(a.company)}</span><strong>${a.company}</strong></div>
+            <div style="font-size:.82rem;color:var(--m);margin:8px 0;">${a.title}</div>
+            <select style="width:100%;font-size:.76rem;padding:4px 8px;" onchange="moveApp('${a.id}',this.value)">
+              ${cols.map(st=>`<option value="${st}" ${st===a.status?'selected':''}>${st}</option>`).join("")}
+            </select>
+          </div>`).join("")}
+        </div>`;
+      }).join("")}</div>`;
   } else if(page === "inbox"){
-    v.innerHTML = S.threads.length ? S.threads.map(t=>`<div class="card"><strong>${t.subject}</strong> <span class="pill">${t.category}</span>${t.injection_flag?'<span class="pill kill">INJECTION FLAGGED</span>':''}<p>${t.snippet}</p>${t.draft?`<pre class="mono">${t.draft}</pre>`:""}</div>`).join("") : `<div class="card">No triaged recruiter emails yet. Click <strong>Poll Gmail</strong> on Command Center to check your inbox.</div>`;
+    v.innerHTML = pageHead("Recruiter Inbox", "Triaged recruiter emails, prompt-injection alerts, and policy-gated reply drafts.", `<button class="primary" onclick="pollGmail()">Poll Gmail Now</button>`) +
+      (S.threads.length ? S.threads.map(t=>`<div class="card"><strong>${t.subject}</strong> <span class="pill">${t.category}</span>${t.injection_flag?'<span class="pill warn">INJECTION FLAGGED</span>':''}<p>${t.snippet}</p>${t.draft?`<pre class="mono">${t.draft}</pre>`:""}</div>`).join("") : emptyState("mail","Inbox is clear","No triaged recruiter emails yet. Poll Gmail to scan recent messages and job alerts.","Poll Gmail Now","pollGmail()"));
   } else if(page === "interviews"){
-    v.innerHTML = S.interviews.length ? S.interviews.map(i=>`<div class="card"><strong>${i.title} — ${i.company}</strong><div class="mono">${i.starts_at} · ${i.mode}</div></div>`).join("") : `<div class="card">No scheduled interviews yet. Interview invites detected in Gmail appear here automatically with prep packs.</div>`;
+    v.innerHTML = pageHead("Interviews", "Detected interview invites, Google Calendar links, and STAR prep packs.", `<button class="primary" onclick="go('mock')">Practice Mock</button>`) +
+      (S.interviews.length ? S.interviews.map(i=>`<div class="card"><strong>${i.title} — ${i.company}</strong><div class="mono">${i.starts_at} · ${i.mode}</div></div>`).join("") : emptyState("calendar","No interviews scheduled yet","Detected interview invites from Gmail appear here automatically with STAR prep packs.","Open Mock Interview Studio","go('mock')"));
   } else if(page === "mock"){
-    v.innerHTML = `
+    v.innerHTML = pageHead("Mock Interview Studio", "Role- and category-specific interview practice powered by Gemini and your verified resume.", `<span class="pill ok">Gemini-Powered</span>`) + `
       <div class="card">
-        <div class="toolbar" style="margin-bottom:12px;">
-          <strong>Mock Interview Studio (Role &amp; Category)</strong>
-          <span class="pill ok">Gemini-Powered</span>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;">
           <select id="mRole">
             <option>Senior SDET</option><option>SDET Lead</option>
             <option>Test Automation Architect</option><option>Backend &amp; API Quality</option>
@@ -410,14 +478,14 @@ function render(){
         <strong style="color:var(--cy);">Interviewer Question</strong>
         <p id="mQText" style="font-size:1.02rem;margin:8px 0 12px;"></p>
         <textarea id="mAns" rows="5" style="width:100%;" placeholder="Type your STAR / technical architecture answer here..."></textarea>
-        <div style="display:flex;gap:8px;margin-top:10px;">
+        <div style="display:flex;gap:8px;margin-top:12px;">
           <button class="primary" onclick="evalMockA()">Evaluate Answer</button>
           <button onclick="genMockQ()">Next Question</button>
         </div>
       </div>
       <div class="card" id="mEvalCard" style="display:none;"></div>`;
   } else if(page === "analytics"){
-    v.innerHTML = `
+    v.innerHTML = pageHead("Analytics & Offers", "Source bake-off conversion metrics and recurring skill gaps across tracked JDs.") + `
       <div class="grid">
         <div class="card"><strong>Source Bake-Off</strong>
           <table><thead><tr><th>Source</th><th>Found</th><th>Apps</th><th>Replies</th></tr></thead><tbody>
@@ -425,18 +493,19 @@ function render(){
           </tbody></table>
         </div>
         <div class="card"><strong>Skill-Gap Radar</strong>
-          <div class="chips" style="margin-top:10px;">
+          <div class="chips" style="margin-top:12px;">
             ${(A.skill_gaps||[]).map(([k,n])=>`<span class="chip miss">${k} (${n})</span>`).join("") || '<span class="chip">No gaps logged yet</span>'}
           </div>
         </div>
       </div>`;
   } else if(page === "console"){
-    v.innerHTML = `<div class="card"><h3>Live Agent Trace</h3><div class="mono">${S.decisions.map(d=>`<div>[${d.at}] ${d.actor}.${d.action}(${d.target}) => ${d.verdict} — ${d.reason}</div>`).join("") || "Waiting for agent activity..."}</div></div>`;
+    v.innerHTML = pageHead("Agent Console", "Live audit log of every policy decision, webhook, and agent run.", `<button onclick="runDigest()">Run Digest</button>`) +
+      (S.decisions.length ? `<div class="card"><div class="mono">${S.decisions.map(d=>`<div style="padding:4px 0;border-bottom:1px solid var(--b);">[${d.at}] ${d.actor}.${d.action}(${d.target}) => <strong>${d.verdict}</strong> — ${d.reason}</div>`).join("")}</div></div>` : emptyState("terminal","No agent events yet","Every policy check, skip, and webhook event is audited here.","Send Morning Digest","runDigest()"));
   } else if(page === "settings"){
-    v.innerHTML = `<div class="card"><h3>Policy &amp; Integrations</h3>
-      <p><button onclick="toggleDry()">Toggle Dry-Run (currently ${S.dry_run})</button></p>
-      <pre class="mono" style="white-space:pre-wrap">${JSON.stringify({integrations:S.integrations,facts:S.facts},null,2)}</pre></div>`;
+    v.innerHTML = pageHead("Settings & Policy", "Facts sheet, integration health, and safety guardrails enforced in Python.", `<button class="primary" onclick="toggleDry()">Toggle Dry-Run (${S.dry_run?'ON':'OFF'})</button>`) +
+      `<div class="card"><pre class="mono" style="white-space:pre-wrap;margin:0;">${JSON.stringify({integrations:S.integrations,facts:S.facts},null,2)}</pre></div>`;
   }
+  refreshIcons();
 }
 
 const PAL_CMDS = [
@@ -454,10 +523,10 @@ function openPalette(){
   const dlg = $("#paletteDialog"), inp = $("#palInput"), ul = $("#palList");
   const draw = () => {
     const q = inp.value.toLowerCase();
-    ul.innerHTML = PAL_CMDS.filter(([n])=>n.toLowerCase().includes(q)).map(([n],i)=>`<li><button type="button" data-idx="${i}">${n}<span class="kbd">↵</span></button></li>`).join("");
+    const matches = PAL_CMDS.filter(([n])=>n.toLowerCase().includes(q));
+    ul.innerHTML = matches.map(([n],i)=>`<li><button type="button" data-idx="${i}"><span>${n}</span><span class="kbd">↵</span></button></li>`).join("");
     ul.querySelectorAll("button").forEach(b=>b.onclick=()=>{
-      const match = PAL_CMDS.filter(([n])=>n.toLowerCase().includes(inp.value.toLowerCase()))[Number(b.dataset.idx)];
-      dlg.close(); match?.[1]();
+      dlg.close(); matches[Number(b.dataset.idx)]?.[1]();
     });
   };
   inp.value = ""; draw(); inp.oninput = draw; dlg.showModal(); inp.focus();
@@ -474,9 +543,19 @@ function dropCard(e, status, col){
 }
 async function act(id,a){ await fetch(`/api/approvals/${id}/${a}`,{method:"POST"}); toast(`Approval ${a}d`); refresh(); }
 async function toggleDry(){ await fetch("/api/dry-run",{method:"POST",body:JSON.stringify({dry_run:!S.dry_run})}); toast("Dry-run mode updated"); refresh(); }
+$("#dryBtn").onclick = toggleDry;
 $("#killBtn").onclick = async () => {
-  if(!S.killed && !confirm("Activate global kill switch?")) return;
-  await fetch("/api/kill",{method:"POST",body:JSON.stringify({killed:!S.killed})}); toast("Kill switch updated"); refresh();
+  if(S.killed){
+    await fetch("/api/kill",{method:"POST",body:JSON.stringify({killed:false})});
+    toast("Orbit resumed"); refresh();
+  } else {
+    $("#killDialog").showModal();
+  }
+};
+$("#confirmKillBtn").onclick = async () => {
+  $("#killDialog").close();
+  await fetch("/api/kill",{method:"POST",body:JSON.stringify({killed:true})});
+  toast("Kill switch activated"); refresh();
 };
 $("#themeBtn").onclick = () => { document.documentElement.dataset.theme = document.documentElement.dataset.theme==="dark"?"light":"dark"; };
 $("#paletteBtn").onclick = openPalette;
