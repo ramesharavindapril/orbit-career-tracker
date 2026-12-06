@@ -176,6 +176,8 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             "min_fit_to_apply": policy.cfg.min_fit_to_apply,
             "real_applications_count": len(real_apps),
             "dry_run_count": len(dry_apps),
+            "enable_onboarding": s.enable_onboarding,
+            "enable_multi_user": s.enable_multi_user,
             "jobs": jobs,
             "applications": apps,
             "approvals": db.pending_approvals(),
@@ -331,6 +333,107 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             raise HTTPException(403, "invalid signature")
         db.log_decision("whatsapp", "webhook", "inbound", "received", f"{len(raw)} bytes")
         return {"ok": True}
+
+    def current_user(request: Request) -> str:
+        if s.enable_multi_user:
+            return request.headers.get("X-Orbit-User", "local").strip() or "local"
+        return "local"
+
+    @app.post("/api/onboarding/resume/upload")
+    async def onboarding_resume_upload(request: Request):
+        if not s.enable_onboarding:
+            raise HTTPException(404, "onboarding disabled")
+        from ..onboarding import check_resume_readiness, extract_text_from_upload, parse_resume_to_profile
+
+        ct = request.headers.get("content-type", "")
+        target_roles = ["Senior SDET"]
+        if "multipart/form-data" in ct:
+            form = await request.form()
+            up = form.get("file")
+            if up is None:
+                raise HTTPException(400, "missing file")
+            raw = await up.read()
+            text, meta = extract_text_from_upload(getattr(up, "filename", "resume.txt"), raw)
+            if form.get("target_roles"):
+                target_roles = [r.strip() for r in str(form.get("target_roles")).split(",") if r.strip()]
+        else:
+            body = await request.json()
+            text, meta = extract_text_from_upload(body.get("filename", "resume.txt"), body.get("text", "").encode("utf-8"))
+            target_roles = body.get("target_roles") or target_roles
+
+        profile_data = parse_resume_to_profile(text)
+        readiness = check_resume_readiness(text, target_roles, parseable=meta.get("parseable", True))
+        return {"ok": True, "meta": meta, "extracted_profile": profile_data, "readiness": readiness}
+
+    @app.post("/api/onboarding/facts/confirm")
+    async def onboarding_confirm_facts(request: Request):
+        if not s.enable_onboarding:
+            raise HTTPException(404, "onboarding disabled")
+        uid = current_user(request)
+        body = await request.json()
+        verified = body.get("verified_facts", body)
+        cfg = db.save_user_config(uid, facts=verified)
+        db.log_decision("owner", "facts_confirm", uid, "verified", "Confirmed verified profile facts")
+        return {"ok": True, "verified_facts": cfg["facts"]}
+
+    @app.post("/api/onboarding/preferences")
+    async def onboarding_preferences(request: Request):
+        if not s.enable_onboarding:
+            raise HTTPException(404, "onboarding disabled")
+        uid = current_user(request)
+        body = await request.json()
+        prefs = {
+            "target_roles": body.get("target_roles", []),
+            "locations": body.get("locations", []),
+            "notice_period_days": int(body.get("notice_period_days", 30)),
+            "salary_min": body.get("salary_min"),
+            "daily_cap": int(body.get("daily_cap", 10)),
+        }
+        dry_run = bool(body.get("dry_run", True))
+        blocklist = body.get("blocklist", [])
+        db.save_user_config(uid, preferences=prefs, blocklist=blocklist, dry_run=dry_run)
+        matches = [
+            {"id": j.id, "title": j.title, "company": j.company, "location": j.location, "fit": sc.fit, "url": j.url}
+            for j, sc in db.top_scored(limit=5, min_fit=0)
+        ]
+        return {
+            "ok": True,
+            "preferences": prefs,
+            "dry_run": dry_run,
+            "first_matches": matches,
+            "optional_connections": {
+                "gmail": {"scopes": ["gmail.readonly", "calendar.events"], "description": "Read recruiter emails & schedule interviews; revoke anytime."},
+                "telegram": {"description": "One-tap job digest approvals via @RamAravBot; revoke anytime."},
+            },
+        }
+
+    @app.post("/api/onboarding/connections/revoke")
+    async def onboarding_revoke_connection(request: Request):
+        if not s.enable_onboarding:
+            raise HTTPException(404, "onboarding disabled")
+        uid = current_user(request)
+        body = await request.json()
+        provider = body.get("provider", "")
+        if not provider:
+            raise HTTPException(400, "provider required")
+        db.revoke_secret(uid, provider)
+        return {"ok": True, "revoked": provider}
+
+    @app.post("/api/telegram/link-code")
+    def telegram_link_code(request: Request):
+        uid = current_user(request)
+        return {"ok": True, "code": db.create_telegram_link_code(uid)}
+
+    @app.get("/api/account/export")
+    def export_account(request: Request):
+        uid = current_user(request)
+        return db.export_user_data(uid)
+
+    @app.delete("/api/account")
+    def delete_account(request: Request):
+        uid = current_user(request)
+        db.delete_user_account(uid)
+        return {"ok": True, "deleted": uid}
 
     return app
 

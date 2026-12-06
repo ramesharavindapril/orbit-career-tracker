@@ -21,6 +21,8 @@ class Settings(BaseModel):
     dry_run_default: bool = True
     public_base_url: str = "http://127.0.0.1:8000"
     daily_llm_budget_usd: float = 2.0
+    enable_onboarding: bool = False
+    enable_multi_user: bool = False
 
     @classmethod
     def load(cls) -> "Settings":
