@@ -106,6 +106,21 @@ MOCK_BANK: dict[str, list[str]] = {
 }
 
 
+def strip_llm_preamble(text: str) -> str:
+    """Strip common LLM conversational preambles, dividers, and code fences."""
+    t = (text or "").strip()
+    t = re.sub(r"^```[\w-]*\s*|\s*```$", "", t, flags=re.S).strip()
+    t = re.sub(
+        r"^(?:here(?:'s| is)\s+(?:your|an?|the)\s+[^:\n]{0,60}:\s*)+",
+        "",
+        t,
+        flags=re.I,
+    ).strip()
+    t = re.sub(r"^[-*_]{3,}\s*", "", t).strip()
+    t = re.sub(r"\s*[-*_]{3,}$", "", t).strip()
+    return t
+
+
 def generate_mock_question(role: str, category: str, company: str = "", llm=None) -> dict:
     bank = MOCK_BANK.get(category, MOCK_BANK["CI/CD & Flake Control"])
     fallback = bank[0]
@@ -118,7 +133,7 @@ def generate_mock_question(role: str, category: str, company: str = "", llm=None
             f"Ask ONE sharp, realistic, non-trivial interview question tailored to a candidate with 7+ yrs in Playwright, TypeScript, Python, AWS EKS, k6, Datadog, and CI/CD quality gates."
         )
         try:
-            q = llm.complete(prompt, tier="cheap", purpose="mock_question").strip()
+            q = strip_llm_preamble(llm.complete(prompt, tier="cheap", purpose="mock_question"))
             if q:
                 return {"question": q, "role": role, "category": category, "company": company}
         except Exception:
@@ -141,7 +156,8 @@ def evaluate_mock_answer(role: str, category: str, question: str, answer: str, l
             m = re.search(r"\{.*\}", raw, re.S)
             data = json.loads(m.group(0) if m else raw)
             if store:
-                store.log_decision("mock_interview", category, role, f"score={data.get('score', 0)}", question[:120])
+                sc = int(data.get("score", 0))
+                store.log_decision("mock_interview", category, role, f"score={sc}", f"{category} · score {sc}")
             return data
         except Exception:
             pass
@@ -158,5 +174,5 @@ def evaluate_mock_answer(role: str, category: str, question: str, answer: str, l
         "improved_star": "Situation -> Task -> Action (architecture + policy/CI gates) -> Result (quantified impact on speed, flake rate, and compliance).",
     }
     if store:
-        store.log_decision("mock_interview", category, role, f"score={score}", question[:120])
+        store.log_decision("mock_interview", category, role, f"score={score}", f"{category} · score {score}")
     return res
