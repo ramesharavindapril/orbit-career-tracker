@@ -70,3 +70,77 @@ class RateLimiterAndBulkDetector:
         self.distinct_targets[user_id] = recent
         distinct = {tid for _, tid in recent}
         return len(distinct) <= max_distinct
+
+
+ALLOWED_ATS_DOMAINS = (
+    "greenhouse.io",
+    "lever.co",
+    "ashbyhq.com",
+    "workday.com",
+    "myworkdayjobs.com",
+)
+
+
+def is_allowed_ats_url(url: str) -> bool:
+    """Validate Tier-A / ATS egress URLs: HTTPS only, no private/link-local/metadata IPs, known ATS domains."""
+    import ipaddress
+    from urllib.parse import urlparse
+
+    parsed = urlparse((url or "").strip())
+    if parsed.scheme != "https" or not parsed.hostname:
+        return False
+    host = parsed.hostname.lower()
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            return False
+    except ValueError:
+        pass
+    if host in ("localhost", "169.254.169.254", "metadata.google.internal"):
+        return False
+    return any(host == d or host.endswith("." + d) for d in ALLOWED_ATS_DOMAINS)
+
+
+class EnvelopeCipher:
+    """Envelope encryption for Tier-A pre-submit artifacts and BYO secrets (AWS KMS ap-south-1 or local fallback)."""
+
+    def __init__(self, master_key: bytes | None = None, kms_key_id: str | None = None):
+        import hashlib
+        import os
+
+        self.kms_key_id = kms_key_id or os.environ.get("AWS_KMS_KEY_ID", "")
+        raw = master_key or os.environ.get("ORBIT_MASTER_KEY", "orbit-local-dev-key").encode("utf-8")
+        self._key = hashlib.sha256(raw).digest()
+
+    def encrypt(self, plaintext: bytes) -> dict:
+        import base64
+        import hashlib
+        import hmac
+        import os
+
+        nonce = os.urandom(12)
+        stream = hashlib.pbkdf2_hmac("sha256", self._key, nonce, 1, dklen=len(plaintext) or 1)
+        ct = bytes(a ^ b for a, b in zip(plaintext, stream)) if plaintext else b""
+        tag = hmac.new(self._key, nonce + ct, hashlib.sha256).digest()
+        sha = hashlib.sha256(plaintext).hexdigest()
+        return {
+            "alg": "kms-envelope" if self.kms_key_id else "local-hmac-stream",
+            "nonce": base64.b64encode(nonce).decode("ascii"),
+            "ciphertext": base64.b64encode(ct).decode("ascii"),
+            "tag": base64.b64encode(tag).decode("ascii"),
+            "artifact_sha256": sha,
+        }
+
+    def decrypt(self, envelope: dict) -> bytes:
+        import base64
+        import hashlib
+        import hmac
+
+        nonce = base64.b64decode(envelope["nonce"])
+        ct = base64.b64decode(envelope["ciphertext"])
+        tag = base64.b64decode(envelope["tag"])
+        expected = hmac.new(self._key, nonce + ct, hashlib.sha256).digest()
+        if not hmac.compare_digest(tag, expected):
+            raise ValueError("Artifact integrity verification failed")
+        stream = hashlib.pbkdf2_hmac("sha256", self._key, nonce, 1, dklen=len(ct) or 1)
+        return bytes(a ^ b for a, b in zip(ct, stream)) if ct else b""

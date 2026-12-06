@@ -126,6 +126,10 @@ class Store:
         of_cols = {r["name"] for r in self.q("PRAGMA table_info(offers)")}
         if "confirmed" not in of_cols:
             self.x("ALTER TABLE offers ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0")
+        iv_cols = {r["name"] for r in self.q("PRAGMA table_info(interviews)")}
+        if "calendar_event_id" not in iv_cols:
+            self.x("ALTER TABLE interviews ADD COLUMN calendar_event_id TEXT DEFAULT ''")
+        self.x("CREATE UNIQUE INDEX IF NOT EXISTS ux_interviews_calendar_event ON interviews(user_id, calendar_event_id) WHERE calendar_event_id IS NOT NULL AND calendar_event_id != ''")
 
     # ---- generic
     def q(self, sql: str, args: tuple = ()) -> list[sqlite3.Row]:
