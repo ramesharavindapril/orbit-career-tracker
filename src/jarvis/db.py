@@ -7,6 +7,7 @@ import sqlite3
 import threading
 import uuid
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from .models import Job, Score
 
@@ -16,7 +17,7 @@ CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, title TEXT, company TEXT, 
 CREATE TABLE IF NOT EXISTS job_sources (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT, source TEXT, raw TEXT, fetched_at TEXT);
 CREATE TABLE IF NOT EXISTS scores (job_id TEXT, profile_hash TEXT, fit INTEGER, reason TEXT, matched TEXT, missing TEXT, method TEXT,
   created_at TEXT, PRIMARY KEY (job_id, profile_hash));
-CREATE TABLE IF NOT EXISTS applications (id TEXT PRIMARY KEY, job_id TEXT UNIQUE, status TEXT, tier TEXT, resume_version TEXT,
+CREATE TABLE IF NOT EXISTS applications (id TEXT PRIMARY KEY, job_id TEXT, status TEXT, tier TEXT, resume_version TEXT,
   channel TEXT, dry_run INTEGER, created_at TEXT, updated_at TEXT, notes TEXT);
 CREATE TABLE IF NOT EXISTS application_events (id INTEGER PRIMARY KEY AUTOINCREMENT, application_id TEXT, kind TEXT, detail TEXT, at TEXT);
 CREATE TABLE IF NOT EXISTS resumes (version TEXT PRIMARY KEY, text TEXT, parent TEXT, diff TEXT, created_at TEXT);
@@ -53,11 +54,21 @@ CREATE TABLE IF NOT EXISTS api_security_events (id INTEGER PRIMARY KEY AUTOINCRE
 CREATE TABLE IF NOT EXISTS offers (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, company TEXT, role TEXT,
   fixed_lpa REAL DEFAULT 0, variable_lpa REAL DEFAULT 0, joining_bonus_lpa REAL DEFAULT 0, notice_buyout_lpa REAL DEFAULT 0,
   esops_lpa REAL DEFAULT 0, clawback_months INTEGER DEFAULT 0, confirmed INTEGER NOT NULL DEFAULT 0, raw_meta TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS facts (id TEXT PRIMARY KEY, user_id TEXT NOT NULL DEFAULT 'local', fact_id TEXT NOT NULL,
+  verb TEXT NOT NULL DEFAULT '', scope TEXT NOT NULL DEFAULT '', dates TEXT NOT NULL DEFAULT '',
+  metric TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', confirmed INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT, updated_at TEXT, UNIQUE(user_id, fact_id));
 """
+
+IST = ZoneInfo("Asia/Kolkata")
 
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def ist_today() -> str:
+    return datetime.now(IST).date().isoformat()
 
 
 class Store:
@@ -98,6 +109,23 @@ class Store:
             "VALUES('local', '{}', '{}', '{}', '[]', 2.0, 1, 'byo', 'gemini', 'gemini-flash-latest', 'launch_free', ?)",
             (now(),),
         )
+        # Blocker #2: ensure partial unique index (dry_run = 0) replaces any legacy job_id UNIQUE constraint
+        idxs = self.q("PRAGMA index_list(applications)")
+        has_legacy_auto = any(r["origin"] == "u" and r["unique"] == 1 for r in idxs)
+        if has_legacy_auto:
+            with self._lock:
+                self.conn.executescript(
+                    "BEGIN;"
+                    "CREATE TABLE applications_new (id TEXT PRIMARY KEY, job_id TEXT, status TEXT, tier TEXT, resume_version TEXT, channel TEXT, dry_run INTEGER, created_at TEXT, updated_at TEXT, notes TEXT, user_id TEXT NOT NULL DEFAULT 'local');"
+                    "INSERT INTO applications_new(id,job_id,status,tier,resume_version,channel,dry_run,created_at,updated_at,notes,user_id) SELECT id,job_id,status,tier,resume_version,channel,dry_run,created_at,updated_at,notes,user_id FROM applications;"
+                    "DROP TABLE applications;"
+                    "ALTER TABLE applications_new RENAME TO applications;"
+                    "COMMIT;"
+                )
+        self.x("CREATE UNIQUE INDEX IF NOT EXISTS ux_applications_real_job ON applications(user_id, job_id) WHERE dry_run = 0")
+        of_cols = {r["name"] for r in self.q("PRAGMA table_info(offers)")}
+        if "confirmed" not in of_cols:
+            self.x("ALTER TABLE offers ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0")
 
     # ---- generic
     def q(self, sql: str, args: tuple = ()) -> list[sqlite3.Row]:
@@ -227,8 +255,10 @@ class Store:
         self.add_event(aid, "created", status)
         return aid
 
-    def has_application(self, job_id: str, user_id: str = "local") -> bool:
-        return bool(self.q("SELECT 1 FROM applications WHERE job_id=? AND user_id=?", (job_id, user_id)))
+    def has_application(self, job_id: str, user_id: str = "local", include_dry_run: bool = False) -> bool:
+        if include_dry_run:
+            return bool(self.q("SELECT 1 FROM applications WHERE job_id=? AND user_id=?", (job_id, user_id)))
+        return bool(self.q("SELECT 1 FROM applications WHERE job_id=? AND user_id=? AND dry_run=0 AND status IN ('pending_submit','applied','screening','interview','offer')", (job_id, user_id)))
 
     def set_status(self, application_id: str, status: str, detail: str = "") -> None:
         self.x("UPDATE applications SET status=?, updated_at=? WHERE id=?", (status, now(), application_id))
@@ -248,12 +278,126 @@ class Store:
         )]
 
     def applications_today(self, tier: str | None = None, user_id: str = "local") -> int:
-        day = now()[:10]
+        day = ist_today()
+        utc_day = now()[:10]
+        # Count only real pending_submit/applied/active pipeline rows (failed/needs_approval/rejected/dry_run do not count)
+        active = "status IN ('pending_submit','applied','screening','interview','offer')"
         if tier:
-            r = self.q("SELECT COUNT(*) c FROM applications WHERE created_at LIKE ? AND tier=? AND dry_run=0 AND user_id=?", (day + "%", tier, user_id))
+            r = self.q(f"SELECT COUNT(*) c FROM applications WHERE (created_at LIKE ? OR created_at LIKE ?) AND tier=? AND dry_run=0 AND {active} AND user_id=?", (day + "%", utc_day + "%", tier, user_id))
         else:
-            r = self.q("SELECT COUNT(*) c FROM applications WHERE created_at LIKE ? AND dry_run=0 AND user_id=?", (day + "%", user_id))
+            r = self.q(f"SELECT COUNT(*) c FROM applications WHERE (created_at LIKE ? OR created_at LIKE ?) AND dry_run=0 AND {active} AND user_id=?", (day + "%", utc_day + "%", user_id))
         return r[0]["c"]
+
+    def reserve_daily_apply_slot(
+        self,
+        job_id: str,
+        tier: str,
+        cap: int,
+        resume_version: str,
+        channel: str,
+        dry_run: bool,
+        status: str = "pending_submit",
+        user_id: str = "local",
+    ) -> tuple[bool, str]:
+        """Atomically check IST daily cap and reserve an application slot (Blocker #1 & #2)."""
+        aid = uuid.uuid4().hex[:8]
+        ts = now()
+        day = ist_today()
+        utc_day = ts[:10]
+        with self._lock:
+            self.conn.execute("BEGIN IMMEDIATE")
+            try:
+                if not dry_run:
+                    dup = self.conn.execute(
+                        "SELECT 1 FROM applications WHERE user_id=? AND job_id=? AND dry_run=0",
+                        (user_id, job_id),
+                    ).fetchone()
+                    if dup:
+                        self.conn.rollback()
+                        return False, "Duplicate: already applied to this job"
+                    cnt = self.conn.execute(
+                        "SELECT COUNT(*) c FROM applications WHERE (created_at LIKE ? OR created_at LIKE ?) AND tier=? AND dry_run=0 AND status IN ('pending_submit','applied','screening','interview','offer') AND user_id=?",
+                        (day + "%", utc_day + "%", tier, user_id),
+                    ).fetchone()["c"]
+                    if cnt >= cap:
+                        self.conn.rollback()
+                        return False, f"Tier {tier} daily cap ({cap}) reached"
+                final_status = "dry_run" if dry_run else status
+                self.conn.execute(
+                    "INSERT INTO applications(id,job_id,status,tier,resume_version,channel,dry_run,created_at,updated_at,user_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    (aid, job_id, final_status, tier, resume_version, channel, int(dry_run), ts, ts, user_id),
+                )
+                self.conn.execute(
+                    "INSERT INTO application_events(application_id,kind,detail,at) VALUES(?,?,?,?)",
+                    (aid, "created", final_status, ts),
+                )
+                self.conn.commit()
+                return True, aid
+            except Exception as exc:
+                self.conn.rollback()
+                return False, str(exc)
+
+    # ---- verified facts registry (P0)
+    def upsert_fact(
+        self,
+        fact_id: str,
+        verb: str = "",
+        scope: str = "",
+        dates: str = "",
+        metric: str = "",
+        text: str = "",
+        confirmed: bool = False,
+        user_id: str = "local",
+    ) -> dict:
+        ts = now()
+        rid = f"{user_id}:{fact_id}"
+        self.x(
+            "INSERT INTO facts(id,user_id,fact_id,verb,scope,dates,metric,text,confirmed,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(user_id, fact_id) DO UPDATE SET verb=excluded.verb, scope=excluded.scope, "
+            "dates=excluded.dates, metric=excluded.metric, text=excluded.text, confirmed=excluded.confirmed, updated_at=excluded.updated_at",
+            (rid, user_id, fact_id, verb, scope, dates, metric, text, int(confirmed), ts, ts),
+        )
+        return dict(self.q("SELECT * FROM facts WHERE user_id=? AND fact_id=?", (user_id, fact_id))[0])
+
+    def list_facts(self, user_id: str = "local", confirmed_only: bool = False) -> list[dict]:
+        cond = "WHERE user_id=? AND confirmed=1" if confirmed_only else "WHERE user_id=?"
+        return [dict(r) for r in self.q(f"SELECT * FROM facts {cond} ORDER BY fact_id", (user_id,))]
+
+    def confirm_fact(self, fact_id: str, confirmed: bool = True, user_id: str = "local") -> bool:
+        self.x("UPDATE facts SET confirmed=?, updated_at=? WHERE user_id=? AND fact_id=?", (int(confirmed), now(), user_id, fact_id))
+        return bool(self.q("SELECT 1 FROM facts WHERE user_id=? AND fact_id=?", (user_id, fact_id)))
+
+    # ---- offers (P2)
+    def upsert_offer_dict(self, offer: dict, user_id: str = "local") -> dict:
+        oid = offer.get("id") or uuid.uuid4().hex[:10]
+        ts = now()
+        self.x(
+            "INSERT INTO offers(id,user_id,company,role,fixed_lpa,variable_lpa,joining_bonus_lpa,notice_buyout_lpa,esops_lpa,clawback_months,confirmed,raw_meta,created_at) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(id) DO UPDATE SET company=excluded.company, role=excluded.role, fixed_lpa=excluded.fixed_lpa, "
+            "variable_lpa=excluded.variable_lpa, joining_bonus_lpa=excluded.joining_bonus_lpa, notice_buyout_lpa=excluded.notice_buyout_lpa, "
+            "esops_lpa=excluded.esops_lpa, clawback_months=excluded.clawback_months, confirmed=excluded.confirmed, raw_meta=excluded.raw_meta",
+            (
+                oid,
+                user_id,
+                offer.get("company", ""),
+                offer.get("role", ""),
+                float(offer.get("fixed_lpa", 0)),
+                float(offer.get("variable_lpa", 0)),
+                float(offer.get("joining_bonus_lpa", 0)),
+                float(offer.get("notice_buyout_lpa", 0)),
+                float(offer.get("esops_lpa", 0)),
+                int(offer.get("clawback_months", 0)),
+                int(bool(offer.get("confirmed", False))),
+                json.dumps(offer.get("raw_meta", {})),
+                ts,
+            ),
+        )
+        return dict(self.q("SELECT * FROM offers WHERE id=? AND user_id=?", (oid, user_id))[0])
+
+    def list_offers(self, user_id: str = "local") -> list[dict]:
+        return [dict(r) for r in self.q("SELECT * FROM offers WHERE user_id=? ORDER BY created_at DESC", (user_id,))]
 
     # ---- runs / llm cost
     def record_llm_call(self, run_id: str, model: str, purpose: str, in_t: int, out_t: int, cost: float, prompt_hash: str, user_id: str = "local") -> None:

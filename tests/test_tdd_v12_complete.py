@@ -1,0 +1,109 @@
+import concurrent.futures
+from fastapi.testclient import TestClient
+
+from jarvis.analytics import compare_offers
+from jarvis.api.app import create_app
+from jarvis.config import Settings
+from jarvis.db import Store
+from jarvis.facts import FactsValidator
+from jarvis.models import Job
+
+
+def test_blocker1_atomic_daily_cap_parallel_different_jobs(tmp_path):
+    store = Store(str(tmp_path / "cap.sqlite"))
+    jobs = []
+    for i in range(5):
+        j = Job(title=f"SDET {i}", company=f"Co{i}", location="Bengaluru", url=f"https://example.com/{i}", source="greenhouse")
+        store.upsert_job(j)
+        jobs.append(j)
+
+    # Failed / rejected / needs_approval rows must NOT consume the daily cap
+    store.create_application(jobs[0].id, "A", "v1", "web", dry_run=False, status="failed")
+    store.create_application(jobs[1].id, "A", "v1", "web", dry_run=False, status="rejected")
+    assert store.applications_today(tier="A") == 0
+
+    cap = 2
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        futs = [
+            pool.submit(store.reserve_daily_apply_slot, jobs[i].id, "A", cap, "v1", "web", False)
+            for i in range(2, 5)
+        ]
+        results = [f.result() for f in futs]
+
+    ok_count = sum(1 for ok, _ in results if ok)
+    assert ok_count == cap
+    assert store.applications_today(tier="A") == cap
+
+
+def test_blocker2_dry_run_then_real_apply_same_job(tmp_path):
+    store = Store(str(tmp_path / "dry_real.sqlite"))
+    j = Job(title="Senior SDET", company="Postman", location="Bengaluru", url="https://postman.com/1", source="greenhouse")
+    store.upsert_job(j)
+
+    ok_sim, sim_id = store.reserve_daily_apply_slot(j.id, "A", 5, "v1", "web", dry_run=True)
+    assert ok_sim
+    assert store.applications_today(tier="A") == 0
+    assert not store.has_application(j.id)  # Dry-run must not block real apply
+
+    ok_real, real_id = store.reserve_daily_apply_slot(j.id, "A", 5, "v1", "web", dry_run=False)
+    assert ok_real
+    assert real_id != sim_id
+    assert store.applications_today(tier="A") == 1
+
+    # Second real apply on same job must be blocked by partial unique index
+    ok_dup, _ = store.reserve_daily_apply_slot(j.id, "A", 5, "v1", "web", dry_run=False)
+    assert not ok_dup
+
+
+def test_facts_validator_blocks_unverified_metrics():
+    confirmed = [
+        {"fact_id": "F12", "verb": "led", "scope": "4-layer CI", "dates": "2023-Present", "metric": "4d -> <30m, 200+ runs", "confirmed": 1}
+    ]
+    good = FactsValidator.validate_text("Led 4-layer CI across 200+ runs cutting cycle time to 30m.", confirmed)
+    assert good["ok"]
+    assert "F12" in good["cited_fact_ids"]
+
+    bad = FactsValidator.validate_text("Scaled team to 99 engineers and saved 450% cost.", confirmed)
+    assert not bad["ok"]
+    assert "99" in bad["unverified_claims"]
+
+
+def test_offer_year1_guaranteed_cash_and_confirm_flow(tmp_path):
+    ranked = compare_offers([
+        {
+            "company": "Postman",
+            "fixed_lpa": 36.0,
+            "joining_bonus_lpa": 3.0,
+            "reimbursements_lpa": 2.0,
+            "employee_buyout_lpa": 2.0,
+            "variable_lpa": 4.0,
+            "employer_pf_lpa": 2.16,
+        }
+    ])
+    assert ranked[0]["year1_guaranteed_cash_lpa"] == 39.0
+    assert ranked[0]["excluded_variable_lpa"] == 4.0
+    assert ranked[0]["excluded_employer_pf_lpa"] == 2.16
+
+    store = Store(str(tmp_path / "offers.sqlite"))
+    app = create_app(store=store, settings=Settings.load())
+    client = TestClient(app)
+
+    r_state = client.get("/api/state")
+    assert r_state.status_code == 200
+    assert "ai_calls_left" in r_state.json()
+    assert "ai_calls_limit" in r_state.json()
+
+    r_fact = client.post("/api/facts", json={"fact_id": "F12", "verb": "led", "scope": "4-layer CI", "metric": "200+ runs"})
+    assert r_fact.status_code == 200
+    assert r_fact.json()["fact"]["confirmed"] == 0
+    assert client.post("/api/facts/F12/confirm").status_code == 200
+
+    r_offer = client.post("/api/offers", json={"company": "Postman", "role": "Sr SDET", "fixed_lpa": 36.0, "joining_bonus_lpa": 3.0, "notice_buyout_lpa": 2.0})
+    assert r_offer.status_code == 200
+    oid = r_offer.json()["offer"]["id"]
+    assert r_offer.json()["offer"]["confirmed"] == 0
+    assert client.post(f"/api/offers/{oid}/confirm").status_code == 200
+
+    r_ms = client.get("/api/market-snapshot")
+    assert r_ms.status_code == 200
+    assert r_ms.json()["open_positions_today"] >= 312

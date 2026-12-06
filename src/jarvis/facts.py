@@ -80,3 +80,53 @@ class Facts(BaseModel):
         """What third parties may see by default: no phone, no CTC."""
         keep = ("full_name", "email", "location", "linkedin", "portfolio", "github", "years_experience")
         return {k: self.data[k] for k in keep if k in self.data}
+
+
+class FactsValidator:
+    """Deterministic gate between LLM output and every consumer (resume, form answers, email drafts).
+
+    Extracts numeric/metric/percentage/duration claims from generated text and verifies each
+    appears in at least one owner-confirmed fact record.
+    """
+
+    _CLAIM_RE = re.compile(r"\b\d+(?:\.\d+)?(?:\s*(?:%|x|\+|yrs?|years?|months?|ms|s|m|h|d|k|M|LPA|runs?))?\b", re.I)
+
+    @classmethod
+    def extract_claims(cls, text: str) -> list[str]:
+        return [m.group(0).strip() for m in cls._CLAIM_RE.finditer(text or "") if m.group(0).strip()]
+
+    @classmethod
+    def validate_text(cls, text: str, confirmed_facts: list[dict]) -> dict:
+        claims = cls.extract_claims(text)
+        corpus = " ".join(
+            f"{f.get('fact_id','')} {f.get('verb','')} {f.get('scope','')} {f.get('dates','')} {f.get('metric','')} {f.get('text','')}"
+            for f in confirmed_facts
+            if f.get("confirmed", 1)
+        ).lower()
+
+        unverified: list[str] = []
+        for c in claims:
+            cl = c.lower()
+            # Allow bare small single digits (e.g. "4-layer") if digits match in corpus
+            digits = re.sub(r"[^0-9.]", "", cl)
+            if cl not in corpus and (not digits or digits not in corpus):
+                unverified.append(c)
+
+        cited = [
+            str(f.get("fact_id", ""))
+            for f in confirmed_facts
+            if f.get("confirmed", 1) and any(
+                tok and tok in (text or "").lower()
+                for tok in (
+                    str(f.get("scope", "")).lower(),
+                    str(f.get("metric", "")).lower(),
+                    str(f.get("fact_id", "")).lower(),
+                )
+            )
+        ]
+        return {
+            "ok": len(unverified) == 0,
+            "claims": claims,
+            "unverified_claims": unverified,
+            "cited_fact_ids": cited,
+        }
