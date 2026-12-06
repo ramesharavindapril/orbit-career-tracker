@@ -90,17 +90,24 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         return len(merged)
 
     def run_digest_cycle() -> int:
-        try:
-            poll_gmail_cycle()
-        except Exception:
-            pass
-        try:
-            fetch_ats_sources()
-        except Exception:
-            pass
-        candidates = db.top_scored(limit=5, min_fit=45, unapplied_only=True)
-        shown = send_morning_digest(candidates, notifier, limit=5, store=db)
-        return len(shown)
+        total = 0
+        for uid in db.list_active_users():
+            if not db.within_daily_cost_cap(uid):
+                db.log_decision("scheduler", "digest", uid, "skipped", "Daily LLM cost cap reached", user_id=uid)
+                continue
+            if uid == "local":
+                try:
+                    poll_gmail_cycle()
+                except Exception:
+                    pass
+                try:
+                    fetch_ats_sources()
+                except Exception:
+                    pass
+                candidates = db.top_scored(limit=5, min_fit=45, unapplied_only=True)
+                shown = send_morning_digest(candidates, notifier, limit=5, store=db)
+                total += len(shown)
+        return total
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -180,6 +187,36 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         row = db.q("SELECT id FROM users WHERE id=? AND deleted_at IS NULL", (uid,))
         if not row:
             raise HTTPException(403, "public signup disabled; unknown user")
+        from fastapi.responses import JSONResponse
+
+        resp = JSONResponse({"ok": True, "user_id": uid})
+        resp.set_cookie("orbit_session", db.sign_session(uid), httponly=True, samesite="lax")
+        return resp
+
+    @app.post("/api/auth/magic-link")
+    async def request_magic_link(request: Request):
+        if not s.enable_multi_user:
+            raise HTTPException(404, "multi-user auth disabled")
+        body = await request.json()
+        email = str(body.get("email", "")).strip()
+        uid = str(body.get("user_id", "")).strip()
+        row = (
+            db.q("SELECT id FROM users WHERE email=? AND deleted_at IS NULL", (email,))
+            if email
+            else db.q("SELECT id FROM users WHERE id=? AND deleted_at IS NULL", (uid,))
+        )
+        if not row:
+            raise HTTPException(403, "public signup disabled; unknown user")
+        tok = db.create_magic_link_token(row[0]["id"])
+        return {"ok": True, "verify_url": f"/api/auth/magic-link/verify?token={tok}"}
+
+    @app.get("/api/auth/magic-link/verify")
+    def verify_magic_link(token: str):
+        if not s.enable_multi_user:
+            raise HTTPException(404, "multi-user auth disabled")
+        uid = db.verify_magic_link_token(token)
+        if not uid:
+            raise HTTPException(401, "invalid or expired magic link")
         from fastapi.responses import JSONResponse
 
         resp = JSONResponse({"ok": True, "user_id": uid})

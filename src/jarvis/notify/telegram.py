@@ -50,7 +50,7 @@ class TelegramNotifier:
             cb = upd.get("callback_query")
             if cb:
                 chat_id = str((cb.get("message") or {}).get("chat", {}).get("id", ""))
-                if chat_id == self.chat_id:
+                if chat_id == self.chat_id or store.user_by_telegram_chat(chat_id):
                     on_command(cb.get("data", ""))
                     self.client.post(
                         f"https://api.telegram.org/bot{self.token}/answerCallbackQuery",
@@ -63,7 +63,14 @@ class TelegramNotifier:
             if msg:
                 chat_id = str((msg.get("chat") or {}).get("id", ""))
                 text = (msg.get("text") or "").strip()
-                if chat_id == self.chat_id and text:
+                if text.lower().startswith("/link "):
+                    code = text.split(None, 1)[1].strip()
+                    linked_uid = store.link_telegram_by_code(code, chat_id)
+                    reply = "Linked Telegram to your Orbit account." if linked_uid else "Invalid or expired link code."
+                    self.client.post(f"https://api.telegram.org/bot{self.token}/sendMessage", json={"chat_id": chat_id, "text": reply})
+                    processed += 1
+                    continue
+                if (chat_id == self.chat_id or store.user_by_telegram_chat(chat_id)) and text:
                     on_command(text)
                     processed += 1
         return processed

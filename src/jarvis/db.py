@@ -269,6 +269,38 @@ class Store:
         r = self.q("SELECT id FROM users WHERE id=? AND deleted_at IS NULL", (uid,))
         return uid if r else None
 
+    def list_active_users(self) -> list[str]:
+        return [r["id"] for r in self.q("SELECT id FROM users WHERE deleted_at IS NULL ORDER BY created_at")]
+
+    def user_by_telegram_chat(self, chat_id: str) -> str | None:
+        r = self.q("SELECT id FROM users WHERE telegram_chat_id=? AND deleted_at IS NULL", (str(chat_id),))
+        return r[0]["id"] if r else None
+
+    def create_magic_link_token(self, user_id: str, ttl_seconds: int = 900) -> str:
+        import base64, hashlib, hmac, time
+        exp = int(time.time()) + ttl_seconds
+        payload = base64.urlsafe_b64encode(f"{user_id}:{exp}".encode("utf-8")).decode("ascii")
+        sig = hmac.new(self._secret_key(), payload.encode("ascii"), hashlib.sha256).hexdigest()
+        return f"{payload}.{sig}"
+
+    def verify_magic_link_token(self, token: str) -> str | None:
+        import base64, hashlib, hmac, time
+        if not token or "." not in token:
+            return None
+        payload, sig = token.split(".", 1)
+        expected = hmac.new(self._secret_key(), payload.encode("ascii"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, expected):
+            return None
+        try:
+            raw = base64.urlsafe_b64decode(payload.encode("ascii")).decode("utf-8")
+            uid, exp_s = raw.rsplit(":", 1)
+            if int(exp_s) < int(time.time()):
+                return None
+        except Exception:
+            return None
+        r = self.q("SELECT id FROM users WHERE id=? AND deleted_at IS NULL", (uid,))
+        return uid if r else None
+
     # ---- multi-user readiness (default local user stays active)
     def get_user_config(self, user_id: str = "local") -> dict:
         r = self.q("SELECT * FROM user_configs WHERE user_id=?", (user_id,))
