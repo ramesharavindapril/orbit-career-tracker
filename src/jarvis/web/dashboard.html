@@ -779,6 +779,12 @@ async function skipJob(id){
   await fetch(`/api/jobs/${id}/skip`, {method:"POST", body:JSON.stringify({reason:"UI skip"})});
   $("#drawerBg").classList.remove("open"); toast("Skipped & recorded preference"); refresh();
 }
+async function fetchJobs(){
+  toast("Fetching public ATS boards…");
+  const r = await fetch("/api/jobs/fetch", {method:"POST"}).then(x=>x.json());
+  toast(`Fetched ${r.fetched||0} ATS jobs & re-scored pipeline`);
+  refresh();
+}
 async function pollGmail(){
   const btn = $("#pollBtn"); if(btn){ btn.disabled = true; btn.textContent = "Polling…"; }
   const r = await fetch("/api/gmail/poll", {method:"POST"}).then(x=>x.json());
@@ -832,7 +838,7 @@ function render(){
     v.innerHTML = pageHead(
       "Command Center",
       S.dry_run ? "Dry-run: no applications will be sent. All telemetry nominal." : "All systems nominal. Real-time orbital pipeline telemetry.",
-      `<button id="pollBtn" onclick="pollGmail()">Poll Gmail</button><button id="digestBtn" onclick="runDigest()">Send Digest</button><button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`
+      `<button id="fetchBtn" onclick="fetchJobs()">Fetch Jobs</button><button id="pollBtn" onclick="pollGmail()">Poll Gmail</button><button id="digestBtn" onclick="runDigest()">Send Digest</button><button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`
     ) + `
       <div class="bento">
         <div class="kpi-row">
@@ -905,7 +911,7 @@ function render(){
       </div>`).join("") : emptyState("shield","All caught up","No high-risk actions or sensitive replies need your approval right now.","Browse Tracked Jobs","go('jobs')"));
   } else if(page === "jobs"){
     const rows = S.jobs.filter(j=>!q||(j.title+j.company+j.location).toLowerCase().includes(q));
-    v.innerHTML = pageHead("Jobs", "Scored roles matched against your Senior SDET profile. Click any row for fit breakdown and DM templates.", `<button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`) +
+    v.innerHTML = pageHead("Jobs", "Scored roles matched against your Senior SDET profile. Click any row for fit breakdown and DM templates.", `<button onclick="fetchJobs()">Fetch Jobs</button><button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`) +
       (rows.length ? `<div class="card table-wrap"><table><thead><tr><th>Fit</th><th>Company</th><th>Role</th><th>Location</th><th>Salary</th><th>Source</th></tr></thead><tbody>
         ${rows.map(j=>`<tr class="row-click" onclick="openDrawer('${j.id}')">
           <td class="mono" style="color:var(--accent);font-weight:600;">${j.score?j.score.fit:"-"}</td>
