@@ -124,8 +124,9 @@ class Store:
         return Score(job_id=job_id, fit=r["fit"], reason=r["reason"], matched=json.loads(r["matched"]),
                      missing=json.loads(r["missing"]), method=r["method"], profile_hash=profile_hash)
 
-    def top_scored(self, limit: int = 10, min_fit: int = 0) -> list[tuple[Job, Score]]:
-        rows = self.q("SELECT job_id, MAX(fit) AS fit FROM scores GROUP BY job_id HAVING fit>=? ORDER BY fit DESC LIMIT ?", (min_fit, limit))
+    def top_scored(self, limit: int = 10, min_fit: int = 0, unapplied_only: bool = False) -> list[tuple[Job, Score]]:
+        where = "WHERE job_id NOT IN (SELECT job_id FROM applications)" if unapplied_only else ""
+        rows = self.q(f"SELECT job_id, MAX(fit) AS fit FROM scores {where} GROUP BY job_id HAVING fit>=? ORDER BY fit DESC LIMIT ?", (min_fit, limit))
         out = []
         for r in rows:
             j = self.get_job(r["job_id"])
