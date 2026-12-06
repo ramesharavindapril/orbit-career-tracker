@@ -1,182 +1,323 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Orbit — Career Mission Control</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg:#06090F; --s1:#0D131F; --s2:#131B2B; --s3:#1B253A;
-    --b:rgba(255,255,255,.09); --b-hi:rgba(56,189,248,.48);
-    --t:#F1F5F9; --m:#8B9BB4; --cy:#38BDF8; --vi:#A78BFA; --ok:#34D399; --wa:#FBBF24; --er:#EF4444;
-    --r-ctrl:8px; --r-card:12px;
-    --shadow: 0 12px 32px -12px rgba(0,0,0,.65);
+    --bg: #0A0B10;
+    --surface: rgba(255,255,255,0.04);
+    --surface-opaque: #11131B;
+    --surface-hover: rgba(255,255,255,0.07);
+    --border: rgba(255,255,255,0.08);
+    --text: #EDEEF2;
+    --text-muted: #8B8FA3;
+    --accent: #6366F1;
+    --accent-soft: rgba(99,102,241,0.15);
+    --success: #22C55E;
+    --warning: #F59E0B;
+    --danger: #EF4444;
+    --card-shadow: none;
   }
   [data-theme="light"] {
-    --bg:#F6F8FC; --s1:#FFFFFF; --s2:#EDF2F9; --s3:#E2EAF5;
-    --b:rgba(15,23,42,.10); --b-hi:rgba(2,132,199,.45);
-    --t:#0F172A; --m:#475569; --cy:#0284C7; --vi:#7C3AED; --ok:#059669; --wa:#D97706; --er:#DC2626;
-    --shadow: 0 10px 28px -12px rgba(15,23,42,.12);
+    --bg: #F6F7FB;
+    --surface: #FFFFFF;
+    --surface-opaque: #FFFFFF;
+    --surface-hover: #EEF0F6;
+    --border: #E4E6EE;
+    --text: #12131A;
+    --text-muted: #5E6275;
+    --card-shadow: 0 1px 2px rgba(16,24,40,0.06);
   }
-  * { box-sizing:border-box; }
-  :focus-visible { outline:2px solid var(--cy); outline-offset:2px; }
+  * { box-sizing: border-box; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   body {
-    margin:0; font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-    background-color:var(--bg);
-    background-image:
-      radial-gradient(ellipse 68rem 30rem at 82% -8rem, rgba(56,189,248,.09), transparent 65%),
-      radial-gradient(var(--b) 1px, transparent 1px);
-    background-size: 100% 100%, 24px 24px;
-    color:var(--t); display:flex; min-height:100vh; -webkit-font-smoothing:antialiased;
+    margin: 0;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+    background: radial-gradient(ellipse 60rem 28rem at 0% 0%, rgba(99,102,241,0.06), transparent 65%), var(--bg);
+    color: var(--text);
+    display: flex;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
   aside {
-    width:248px; background:var(--s1); border-right:1px solid var(--b);
-    padding:16px 12px; display:flex; flex-direction:column; gap:4px; position:sticky; top:0; height:100vh; overflow-y:auto;
+    width: 240px;
+    flex-shrink: 0;
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-right: 1px solid var(--border);
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
   }
-  .brand { font-weight:800; font-size:1.04rem; letter-spacing:.08em; padding:4px 8px 12px; display:flex; align-items:center; gap:12px; }
-  .brand small { display:block; font-size:.66rem; letter-spacing:.03em; color:var(--m); font-weight:500; margin-top:2px; }
-  .orb {
-    width:12px; height:12px; border-radius:50%;
-    background:linear-gradient(135deg,var(--cy),var(--vi));
-    box-shadow:0 0 14px var(--cy); animation:pulse 2.4s infinite; flex-shrink:0;
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 8px 8px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.06em;
   }
-  @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.18);opacity:.65} }
-  @media (prefers-reduced-motion:reduce){ .orb{animation:none;} }
-  .nav-group { display:flex; flex-direction:column; gap:4px; }
-  .nav-label { font-size:.66rem; font-weight:700; letter-spacing:.08em; color:var(--m); text-transform:uppercase; padding:0 10px 4px; margin-top:20px; }
-  .nav-group:first-child .nav-label { margin-top:8px; }
+  .brand small { display: block; font-size: 11px; font-weight: 500; letter-spacing: 0.02em; color: var(--text-muted); }
+  .orb { width: 10px; height: 10px; border-radius: 999px; background: var(--accent); flex-shrink: 0; }
+  .nav-label {
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    padding: 0 10px 6px;
+    margin-top: 20px;
+  }
+  nav { display: flex; flex-direction: column; }
+  .nav-group { display: flex; flex-direction: column; gap: 2px; }
   nav button {
-    width:100%; text-align:left; background:transparent; color:var(--m); border:1px solid transparent;
-    padding:8px 10px; border-radius:var(--r-ctrl); cursor:pointer; font:inherit; font-size:.86rem; font-weight:500;
-    transition:all .15s ease; display:flex; justify-content:space-between; align-items:center; gap:8px;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    color: var(--text-muted);
+    border: 0;
+    border-radius: 10px;
+    padding: 8px 10px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    transition: background 150ms ease-out, color 150ms ease-out;
   }
-  nav button .nl { display:flex; align-items:center; gap:9px; }
-  nav button svg { width:16px; height:16px; flex-shrink:0; }
-  nav button:hover { background:var(--s2); color:var(--t); }
+  nav button .nl { display: flex; align-items: center; gap: 10px; }
+  nav button:hover { background: var(--surface-hover); color: var(--text); }
   nav button.active {
-    background:linear-gradient(90deg, rgba(56,189,248,.13), rgba(167,139,250,.05));
-    border-color:var(--b-hi); color:var(--t); font-weight:600;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+    box-shadow: inset 2px 0 0 var(--accent);
   }
-  .side-foot { margin-top:auto; padding:12px 8px 4px; border-top:1px solid var(--b); font-size:.75rem; color:var(--m); display:flex; justify-content:space-between; align-items:center; }
-  .main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .side-foot {
+    margin-top: auto;
+    padding: 12px 8px 4px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   header {
-    display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:12px 24px;
-    border-bottom:1px solid var(--b); background:var(--s1); position:sticky; top:0; z-index:10;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 24px;
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 10;
   }
-  .pill { font-size:.74rem; padding:4px 10px; border-radius:999px; border:1px solid var(--b); background:var(--s2); font-weight:600; display:inline-flex; align-items:center; gap:6px; }
-  .pill.ok { border-color:rgba(52,211,153,.35); color:var(--ok); background:rgba(52,211,153,.08); }
-  .pill.warn { border-color:rgba(251,191,36,.4); color:var(--wa); background:rgba(251,191,36,.08); }
-  button,input,select,textarea {
-    font:inherit; color:var(--t); background:var(--s2); border:1px solid var(--b);
-    border-radius:var(--r-ctrl); padding:8px 12px; transition:all .15s ease;
+  .top-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .top-right { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+  .pill {
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-opaque);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
-  button { cursor:pointer; font-weight:500; display:inline-flex; align-items:center; gap:6px; }
-  button:hover { border-color:var(--b-hi); background:var(--s3); }
-  button.primary {
-    background:linear-gradient(135deg,var(--cy),#60A5FA); color:#041824; border-color:transparent; font-weight:700;
+  .pill.ok { background: rgba(34,197,94,0.12); color: var(--success); border-color: transparent; }
+  .pill.warn { background: rgba(245,158,11,0.12); color: var(--warning); border-color: transparent; }
+  .pill.danger { background: rgba(239,68,68,0.12); color: var(--danger); border-color: transparent; }
+  button, input, select, textarea {
+    font: inherit;
+    color: var(--text);
+    background: var(--surface-opaque);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    transition: background 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
   }
-  button.primary:hover { filter:brightness(1.06); }
-  button.danger { background:var(--er); color:#FFFFFF; border-color:transparent; font-weight:700; }
-  button.danger:hover { filter:brightness(1.08); }
-  button.icon-btn { padding:8px; width:36px; height:36px; justify-content:center; }
-  .dry-toggle { display:inline-flex; align-items:center; gap:8px; font-size:.78rem; font-weight:600; padding:6px 10px; }
-  .dry-dot { width:8px; height:8px; border-radius:50%; background:var(--wa); }
-  .dry-toggle.live .dry-dot { background:var(--ok); }
+  button { cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+  button:hover { background: var(--surface-hover); border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #FFFFFF; border-color: transparent; font-weight: 600; }
+  button.primary:hover { filter: brightness(1.08); background: var(--accent); }
+  button.danger-outline { background: transparent; color: var(--danger); border: 1px solid var(--danger); font-weight: 600; }
+  button.danger-outline:hover { background: rgba(239,68,68,0.12); border-color: var(--danger); }
+  button.icon-btn { padding: 8px; width: 36px; height: 36px; justify-content: center; }
+  .dry-toggle { border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 500; }
   .search-combo {
-    margin-left:auto; display:flex; align-items:center; gap:8px; background:var(--s2);
-    border:1px solid var(--b); border-radius:var(--r-ctrl); padding:4px 8px 4px 12px; min-width:250px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface-opaque);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 4px 8px 4px 12px;
+    width: 260px;
+    max-width: 100%;
   }
-  .search-combo:focus-within { border-color:var(--cy); }
-  .search-combo input { border:0; background:transparent; padding:4px 0; width:100%; outline:none; }
-  .search-combo input:focus-visible { outline:none; }
-  .kbd { font-family:"JetBrains Mono",monospace; font-size:.7rem; padding:2px 6px; border-radius:6px; border:1px solid var(--b); background:var(--s3); color:var(--m); cursor:pointer; }
-  .content { padding:24px; display:grid; gap:24px; max-width:1400px; width:100%; }
-  .page-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:16px; }
-  .page-head h1 { margin:0; font-size:1.45rem; font-weight:700; letter-spacing:-.02em; }
-  .page-head p { margin:4px 0 0; color:var(--m); font-size:.88rem; }
-  .page-actions { display:flex; flex-wrap:wrap; gap:8px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); gap:16px; }
-  .split-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .search-combo:focus-within { border-color: var(--accent); }
+  .search-combo input { border: 0; background: transparent; padding: 4px 0; width: 100%; min-width: 0; }
+  .search-combo input:focus-visible { outline: none; }
+  .kbd {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-hover);
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+  .content { padding: 24px; max-width: 1280px; width: 100%; margin: 0 auto; display: grid; gap: 16px; }
+  .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 8px; }
+  .page-head h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+  .page-head p { margin: 4px 0 0; color: var(--text-muted); font-size: 14px; }
+  .page-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+  .span-12 { grid-column: span 12; }
+  .span-8 { grid-column: span 8; }
+  .span-6 { grid-column: span 6; }
+  .span-4 { grid-column: span 4; }
+  .kpi-row { grid-column: span 12; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
   .card {
-    background:var(--s1); border:1px solid var(--b); border-radius:var(--r-card); padding:16px;
-    box-shadow:var(--shadow); transition:border-color .15s, transform .15s;
+    background: var(--surface-opaque);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: var(--card-shadow);
+    transition: background 150ms ease-out, border-color 150ms ease-out;
   }
-  .card.clickable { cursor:pointer; }
-  .card.clickable:hover { border-color:var(--b-hi); transform:translateY(-2px); }
-  .card strong.big { font-size:1.85rem; font-weight:800; letter-spacing:-.03em; color:var(--cy); display:block; margin-bottom:4px; }
-  .card span.lbl { color:var(--m); font-size:.8rem; font-weight:500; }
-  .mono { font-family:"JetBrains Mono",monospace; font-size:.8rem; }
-  .chips { display:flex; flex-wrap:wrap; gap:8px; }
-  .chip { font-size:.74rem; padding:4px 10px; border-radius:999px; background:var(--s2); border:1px solid var(--b); font-weight:500; }
-  .chip.hit { border-color:rgba(52,211,153,.38); color:var(--ok); background:rgba(52,211,153,.07); }
-  .chip.miss { border-color:rgba(251,191,36,.38); color:var(--wa); background:rgba(251,191,36,.07); }
+  .card-title { font-size: 14px; font-weight: 600; margin: 0; }
+  .kpi { cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 8px; width: 100%; }
+  .kpi:hover { background: var(--surface-hover); border-color: var(--accent); }
+  .kpi-lbl { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+  .kpi-val { font-family: "JetBrains Mono", monospace; font-size: 32px; font-weight: 600; line-height: 1.1; color: var(--text); }
+  .mono { font-family: "JetBrains Mono", monospace; font-size: 13px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 12px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--text-muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  tr.row-click { cursor: pointer; transition: background 150ms ease-out; }
+  tr.row-click:hover td { background: var(--surface-hover); }
   .avatar {
-    width:28px; height:28px; border-radius:var(--r-ctrl); display:inline-flex; align-items:center; justify-content:center;
-    font-size:.72rem; font-weight:700; font-family:"JetBrains Mono",monospace;
-    background:rgba(56,189,248,.14); border:1px solid var(--b); color:var(--cy); flex-shrink:0;
+    width: 28px; height: 28px; border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; font-family: "JetBrains Mono", monospace;
+    background: var(--accent-soft); color: var(--accent); flex-shrink: 0;
   }
-  table { width:100%; border-collapse:collapse; font-size:.87rem; }
-  th,td { padding:12px; border-bottom:1px solid var(--b); text-align:left; }
-  th { color:var(--m); font-weight:600; font-size:.74rem; text-transform:uppercase; letter-spacing:.06em; }
-  tr.row-click { cursor:pointer; }
-  tr.row-click:hover td { background:rgba(56,189,248,.05); }
-  .kanban { display:grid; grid-template-columns:repeat(5,minmax(215px,1fr)); gap:16px; overflow-x:auto; padding-bottom:8px; }
-  .col { background:var(--s1); border:1px solid var(--b); border-radius:var(--r-card); padding:12px; min-height:380px; }
-  .col.over { outline:2px dashed var(--cy); }
-  .col-head { display:flex; justify-content:space-between; align-items:center; font-size:.74rem; color:var(--m); font-weight:700; letter-spacing:.07em; padding-bottom:8px; border-bottom:1px solid var(--b); }
-  .kcard { background:var(--s2); border:1px solid var(--b); border-radius:var(--r-ctrl); padding:12px; margin-top:8px; cursor:grab; }
-  .kcard:hover { border-color:var(--b-hi); }
-  .funnel { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:12px; }
-  .fstep { background:var(--s2); border:1px solid var(--b); border-radius:var(--r-ctrl); padding:12px; }
-  .fbar { height:6px; border-radius:99px; background:var(--s3); margin-top:8px; overflow:hidden; }
-  .fbar > div { height:100%; background:linear-gradient(90deg,var(--cy),var(--vi)); border-radius:99px; }
-  .list-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--b); }
-  .list-row:last-child { border-bottom:0; }
-  .empty { text-align:center; padding:40px 24px; display:flex; flex-direction:column; align-items:center; gap:12px; }
-  .empty .e-icon { width:44px; height:44px; border-radius:12px; background:var(--s2); border:1px solid var(--b); display:flex; align-items:center; justify-content:center; color:var(--cy); }
-  .empty p { margin:0; color:var(--m); max-width:420px; font-size:.88rem; }
-  .drawer-bg { position:fixed; inset:0; background:rgba(0,0,0,.6); backdrop-filter:blur(4px); z-index:30; display:none; justify-content:flex-end; }
-  .drawer-bg.open { display:flex; }
-  .drawer { width:min(480px,100%); background:var(--s1); border-left:1px solid var(--b); height:100%; padding:24px; overflow-y:auto; display:flex; flex-direction:column; gap:16px; }
-  dialog { background:var(--s1); color:var(--t); border:1px solid var(--b); border-radius:var(--r-card); padding:24px; width:min(480px,calc(100% - 24px)); box-shadow:var(--shadow); }
-  dialog::backdrop { background:rgba(0,0,0,.68); backdrop-filter:blur(3px); }
-  .palette-list { list-style:none; padding:0; margin:12px 0 0; display:grid; gap:4px; max-height:280px; overflow:auto; }
-  .palette-list button { width:100%; text-align:left; justify-content:space-between; background:var(--s2); }
-  .toast { position:fixed; right:24px; bottom:24px; background:var(--s2); border:1px solid var(--cy); color:var(--t); padding:12px 16px; border-radius:var(--r-ctrl); font-size:.85rem; z-index:40; display:none; box-shadow:var(--shadow); }
-  @media (max-width:860px){ body{flex-direction:column;} aside{width:100%;height:auto;position:static;flex-direction:row;overflow-x:auto;} .nav-group{flex-direction:row;} .nav-label,.side-foot{display:none;} .funnel,.split-2{grid-template-columns:1fr;} }
+  .funnel-list { display: grid; gap: 12px; margin-top: 16px; }
+  .f-row { display: grid; gap: 6px; }
+  .f-meta { display: flex; justify-content: space-between; font-size: 13px; }
+  .f-track { height: 8px; border-radius: 999px; background: var(--surface-hover); overflow: hidden; }
+  .f-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+  .list-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .list-row:last-child { border-bottom: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .kanban { display: grid; grid-template-columns: repeat(5, minmax(210px, 1fr)); gap: 16px; overflow-x: auto; padding-bottom: 8px; }
+  .col { background: var(--surface-opaque); border: 1px solid var(--border); border-radius: 14px; padding: 12px; min-height: 360px; }
+  .col.over { outline: 2px dashed var(--accent); }
+  .col-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .kcard { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-top: 8px; cursor: grab; }
+  .kcard:hover { border-color: var(--accent); }
+  .empty { text-align: center; padding: 40px 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .empty .e-icon { width: 44px; height: 44px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+  .empty p { margin: 0; color: var(--text-muted); max-width: 420px; }
+  .drawer-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 30; display: none; justify-content: flex-end; }
+  .drawer-bg.open { display: flex; animation: modalIn 200ms ease-out; }
+  .drawer { width: min(460px, 100%); background: var(--surface-opaque); border-left: 1px solid var(--border); height: 100%; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+  dialog {
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    width: min(480px, calc(100% - 24px));
+    box-shadow: var(--card-shadow);
+    animation: modalIn 200ms ease-out;
+  }
+  dialog::backdrop { background: rgba(0,0,0,0.6); }
+  @keyframes modalIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  .palette-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 4px; max-height: 280px; overflow: auto; }
+  .palette-list button { width: 100%; text-align: left; justify-content: space-between; }
+  .toast { position: fixed; right: 24px; bottom: 24px; background: var(--surface-opaque); border: 1px solid var(--accent); color: var(--text); padding: 12px 16px; border-radius: 10px; font-size: 13px; z-index: 40; display: none; }
+  @media (max-width: 900px) {
+    body { flex-direction: column; }
+    aside { width: 100%; height: auto; position: static; flex-direction: row; overflow-x: auto; padding: 10px 12px; gap: 8px; }
+    nav { flex-direction: row; gap: 4px; }
+    .nav-group { flex-direction: row; gap: 4px; }
+    .nav-label, .side-foot { display: none; }
+    header { padding: 12px 16px; }
+    .top-right { margin-left: 0; width: 100%; }
+    .search-combo { flex: 1; min-width: 0; }
+    .content { padding: 16px; }
+    .kpi-row { grid-template-columns: 1fr; }
+    .span-8, .span-4, .span-6, .span-12 { grid-column: span 12; }
+  }
 </style>
 </head>
 <body>
 <aside>
-  <div class="brand"><span class="orb" id="orb"></span><div>ORBIT<small>Career Mission Control</small></div></div>
-  <nav id="nav"></nav>
+  <div class="brand"><span class="orb" aria-hidden="true"></span><div>ORBIT<small>Career Mission Control</small></div></div>
+  <nav id="nav" aria-label="Main navigation"></nav>
   <div class="side-foot"><span>Ramesh Aravind</span><span class="mono">30d notice</span></div>
 </aside>
 
 <div class="main">
   <header>
-    <span class="pill ok" id="statusPill">Orbit: Ready</span>
-    <button type="button" class="dry-toggle" id="dryBtn" title="Dry-run prevents real submissions and external sends">
-      <span class="dry-dot"></span><span id="dryText">DRY-RUN ON</span>
-    </button>
-    <button class="danger" id="killBtn" type="button"></button>
-    <div class="search-combo">
-      <span id="searchIcon" style="display:inline-flex;color:var(--m);"></span>
-      <input id="cmd" type="search" placeholder="Search or run command…" aria-label="Search or run command" />
-      <button type="button" class="kbd" id="paletteBtn" title="Open Command Palette (Cmd+K)">⌘K</button>
+    <div class="top-left">
+      <span class="pill ok" id="statusPill">Ready</span>
+      <button type="button" class="pill warn dry-toggle" id="dryBtn" title="Dry-run prevents real submissions and external sends">
+        <span id="dryText">Dry-Run ON</span>
+      </button>
     </div>
-    <button id="themeBtn" class="icon-btn" type="button" aria-label="Toggle theme" title="Toggle theme"></button>
+    <div class="top-right">
+      <div class="search-combo">
+        <span id="searchIcon" style="display:inline-flex;color:var(--text-muted);" aria-hidden="true"></span>
+        <input id="cmd" type="search" placeholder="Search or run command…" aria-label="Search or run command" />
+        <button type="button" class="kbd" id="paletteBtn" aria-label="Open command palette">⌘K</button>
+      </div>
+      <button id="themeBtn" class="icon-btn" type="button" aria-label="Toggle theme" title="Toggle theme"></button>
+      <button class="danger-outline" id="killBtn" type="button"></button>
+    </div>
   </header>
   <main class="content" id="view"></main>
 </div>
 
-<div class="drawer-bg" id="drawerBg"><div class="drawer" id="drawer"></div></div>
+<div class="drawer-bg" id="drawerBg" role="dialog" aria-modal="true" aria-label="Job details">
+  <div class="drawer" id="drawer"></div>
+</div>
 
-<dialog id="addDialog">
-  <h3 style="margin:0 0 12px;">Log New Job Application</h3>
+<dialog id="addDialog" aria-labelledby="addTitle">
+  <h3 id="addTitle" style="margin:0 0 12px;">Log New Job Application</h3>
   <form id="addForm" style="display:grid;gap:12px;">
     <input name="company" placeholder="Company (e.g. Postman)" required />
     <input name="role" placeholder="Role (e.g. Senior SDET)" required />
@@ -196,24 +337,25 @@
   </form>
 </dialog>
 
-<dialog id="killDialog">
-  <h3 style="margin:0 0 8px;color:var(--er);">Activate Global Kill Switch?</h3>
-  <p style="margin:0 0 16px;color:var(--m);font-size:.9rem;">All automated digests, Gmail polling actions, and appliers will halt immediately until you resume Orbit.</p>
+<dialog id="killDialog" aria-labelledby="killTitle">
+  <h3 id="killTitle" style="margin:0 0 8px;color:var(--danger);">Activate Global Kill Switch?</h3>
+  <p style="margin:0 0 16px;color:var(--text-muted);">All automated digests, Gmail polling actions, and appliers will halt immediately until you resume Orbit.</p>
   <div style="display:flex;gap:8px;justify-content:flex-end;">
     <button type="button" onclick="document.getElementById('killDialog').close()">Cancel</button>
-    <button type="button" class="danger" id="confirmKillBtn">Activate Kill Switch</button>
+    <button type="button" class="danger-outline" id="confirmKillBtn">Activate Kill Switch</button>
   </div>
 </dialog>
 
-<dialog id="paletteDialog">
+<dialog id="paletteDialog" aria-labelledby="palTitle">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-    <strong>Command Palette</strong><button type="button" onclick="document.getElementById('paletteDialog').close()">Esc</button>
+    <strong id="palTitle">Command Palette</strong>
+    <button type="button" onclick="document.getElementById('paletteDialog').close()">Esc</button>
   </div>
-  <input id="palInput" type="search" placeholder="Type a command or page…" style="width:100%;" />
+  <input id="palInput" type="search" placeholder="Type a command or page…" style="width:100%;" aria-label="Filter commands" />
   <ul class="palette-list" id="palList"></ul>
 </dialog>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 const ICONS = {
@@ -232,7 +374,7 @@ const ICONS = {
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'
 };
-const svg = (name, size=16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]||""}</svg>`;
+const svg = (name, size=18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]||""}</svg>`;
 
 const NAV_GROUPS = [
   ["Overview", [["home","Command Center","home"],["approvals","Approvals","shield"]]],
@@ -251,7 +393,7 @@ function buildNav(){
   $("#nav").innerHTML = NAV_GROUPS.map(([lbl, items]) => `
     <div class="nav-group">
       <div class="nav-label">${lbl}</div>
-      ${items.map(([id, title, ic]) => `<button data-p="${id}" class="${id===page?'active':''}"><span class="nl">${svg(ic,16)}${title}</span>${id==='approvals'?'<span class="kbd" id="appBadge">0</span>':''}</button>`).join("")}
+      ${items.map(([id, title, ic]) => `<button data-p="${id}" class="${id===page?'active':''}"><span class="nl">${svg(ic,18)}${title}</span>${id==='approvals'?'<span class="kbd" id="appBadge">0</span>':''}</button>`).join("")}
     </div>`).join("");
 }
 
@@ -295,10 +437,10 @@ async function refresh(){
   ]);
   S = st; A = an;
   if($("#appBadge")) $("#appBadge").textContent = S.approvals.length;
-  $("#dryText").textContent = S.dry_run ? "DRY-RUN ON" : "LIVE MODE";
-  $("#dryBtn").classList.toggle("live", !S.dry_run);
+  $("#dryText").textContent = S.dry_run ? "Dry-Run ON" : "Live Mode";
+  $("#dryBtn").className = `pill dry-toggle ${S.dry_run ? "warn" : "ok"}`;
   $("#killBtn").innerHTML = S.killed ? `${svg("power",15)}<span>Resume Orbit</span>` : `${svg("power",15)}<span>Kill Switch</span>`;
-  $("#statusPill").textContent = S.killed ? "Orbit: PAUSED" : "Orbit: Ready";
+  $("#statusPill").textContent = S.killed ? "Paused" : "Ready";
   $("#statusPill").className = "pill " + (S.killed ? "warn" : "ok");
   render();
 }
@@ -313,7 +455,7 @@ function pageHead(title, desc, actionsHtml=""){
   return `<div class="page-head"><div><h1>${title}</h1><p>${desc}</p></div><div class="page-actions">${actionsHtml}</div></div>`;
 }
 function emptyState(ic, title, desc, ctaLabel, ctaAction){
-  return `<div class="card empty">
+  return `<div class="card span-12 empty">
     <div class="e-icon">${svg(ic,20)}</div>
     <strong>${title}</strong>
     <p>${desc}</p>
@@ -325,10 +467,10 @@ function fitRing(score){
   const v = Math.max(0, Math.min(100, Number(score || 0)));
   const c = 2 * Math.PI * 22;
   const off = c - (v / 100) * c;
-  return `<svg width="56" height="56" viewBox="0 0 56 56">
-    <circle cx="28" cy="28" r="22" fill="none" stroke="var(--b)" stroke-width="5"/>
-    <circle cx="28" cy="28" r="22" fill="none" stroke="var(--cy)" stroke-width="5" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 28 28)"/>
-    <text x="28" y="32" text-anchor="middle" fill="var(--t)" font-size="13" font-weight="700" font-family="JetBrains Mono,monospace">${v}</text>
+  return `<svg width="56" height="56" viewBox="0 0 56 56" aria-label="Fit score ${v}">
+    <circle cx="28" cy="28" r="22" fill="none" stroke="var(--border)" stroke-width="5"/>
+    <circle cx="28" cy="28" r="22" fill="none" stroke="var(--accent)" stroke-width="5" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" stroke-linecap="round" transform="rotate(-90 28 28)"/>
+    <text x="28" y="32" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="600" font-family="JetBrains Mono,monospace">${v}</text>
   </svg>`;
 }
 
@@ -342,17 +484,17 @@ function openDrawer(jobId){
   $("#drawer").innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;">
       <span class="pill">${(j.sources||[j.source]).join(", ")}</span>
-      <button onclick="$('#drawerBg').classList.remove('open')">Close ✕</button>
+      <button type="button" onclick="$('#drawerBg').classList.remove('open')">Close ✕</button>
     </div>
     <div style="display:flex;gap:16px;align-items:center;">
       ${fitRing(sc.fit)}
-      <div><h2 style="margin:0;font-size:1.15rem;">${j.title}</h2><div style="color:var(--m)">${j.company} · ${j.location || "India"}</div></div>
+      <div><h2 style="margin:0;font-size:16px;">${j.title}</h2><div style="color:var(--text-muted)">${j.company} · ${j.location || "India"}</div></div>
     </div>
-    <div class="card"><strong>Fit Reason</strong><div style="color:var(--m);margin-top:4px;">${sc.reason}</div></div>
-    <div><strong>Matched Skills</strong><div class="chips" style="margin-top:8px;">${matched.map(s=>`<span class="chip hit">✓ ${s}</span>`).join("") || '<span class="chip">None</span>'}</div></div>
-    <div><strong>Missing Skills</strong><div class="chips" style="margin-top:8px;">${missing.map(s=>`<span class="chip miss">✗ ${s}</span>`).join("") || '<span class="chip">None</span>'}</div></div>
+    <div class="card"><div class="card-title">Fit Reason</div><div style="color:var(--text-muted);margin-top:4px;">${sc.reason}</div></div>
+    <div><div class="card-title">Matched Skills</div><div class="chips" style="margin-top:8px;">${matched.map(s=>`<span class="pill ok">✓ ${s}</span>`).join("") || '<span class="pill">None</span>'}</div></div>
+    <div><div class="card-title">Missing Skills</div><div class="chips" style="margin-top:8px;">${missing.map(s=>`<span class="pill warn">✗ ${s}</span>`).join("") || '<span class="pill">None</span>'}</div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <a href="${j.url}" target="_blank"><button class="primary" type="button">Open Listing ↗</button></a>
+      <a href="${j.url}" target="_blank" rel="noopener"><button class="primary" type="button">Open Listing ↗</button></a>
       <button type="button" onclick="copyDM(\`${dm.replace(/`/g,"'")}\`)">Copy Tailored DM</button>
       <button type="button" onclick="skipJob('${j.id}')">Skip &amp; Learn</button>
     </div>
@@ -389,12 +531,12 @@ async function evalMockA(){
   $("#mEvalCard").innerHTML = `
     <div style="display:flex;gap:16px;align-items:center;margin-bottom:12px;">
       ${fitRing(ev.score)}
-      <div><strong>Evaluation Score: ${ev.score}/100</strong><div style="color:var(--m);font-size:.85rem;">${role} · ${category}</div></div>
+      <div><strong>Evaluation Score: ${ev.score}/100</strong><div style="color:var(--text-muted);font-size:13px;">${role} · ${category}</div></div>
     </div>
-    <div><strong>Strengths</strong><div class="chips" style="margin:8px 0 12px;">${(ev.strengths||[]).map(s=>`<span class="chip hit">✓ ${s}</span>`).join("")}</div></div>
-    <div><strong>Missing Signals</strong><div class="chips" style="margin:8px 0 12px;">${(ev.gaps||[]).map(g=>`<span class="chip miss">⚠ ${g}</span>`).join("")}</div></div>
-    <div style="margin-bottom:8px;"><strong>Follow-Up Pressure Test:</strong> <span style="color:var(--cy);">${ev.follow_up||""}</span></div>
-    <div><strong>Refined STAR Framing:</strong><p style="color:var(--m);margin:4px 0 0;">${ev.improved_star||""}</p></div>`;
+    <div><div class="card-title">Strengths</div><div class="chips" style="margin:8px 0 12px;">${(ev.strengths||[]).map(s=>`<span class="pill ok">✓ ${s}</span>`).join("")}</div></div>
+    <div><div class="card-title">Missing Signals</div><div class="chips" style="margin:8px 0 12px;">${(ev.gaps||[]).map(g=>`<span class="pill warn">⚠ ${g}</span>`).join("")}</div></div>
+    <div style="margin-bottom:8px;"><strong>Follow-Up Pressure Test:</strong> <span style="color:var(--accent);">${ev.follow_up||""}</span></div>
+    <div><strong>Refined STAR Framing:</strong><p style="color:var(--text-muted);margin:4px 0 0;">${ev.improved_star||""}</p></div>`;
   $("#mEvalCard").style.display = "block"; toast("Mock answer evaluated");
 }
 
@@ -405,7 +547,6 @@ function render(){
   const tot = Math.max(S.applications.length, 1);
 
   if(page === "home"){
-    const ig = S.integrations || {};
     const lastDec = S.decisions[0];
     const nextIv = S.interviews[0];
     const topJobs = [...S.jobs].sort((a,b)=>(b.score?.fit||0)-(a.score?.fit||0)).slice(0,5);
@@ -414,67 +555,63 @@ function render(){
       "Real-time overview of your job pipeline, active integrations, and daily automation.",
       `<button id="pollBtn" onclick="pollGmail()">Poll Gmail</button><button id="digestBtn" onclick="runDigest()">Send Digest</button><button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`
     ) + `
-      <div class="card">
-        <div class="chips">
-          <span class="chip ${ig.gmail?.token_present?'hit':'miss'}">Gmail OAuth ${ig.gmail?.token_present?'✓':'Pending'}</span>
-          <span class="chip ${ig.telegram?.configured?'hit':'miss'}">Telegram @RamAravBot ${ig.telegram?.configured?'✓':'Pending'}</span>
-          <span class="chip hit">LLM: ${(ig.llm?.provider||'gemini').toUpperCase()} ✓</span>
+      <div class="bento">
+        <div class="kpi-row">
+          <button type="button" class="card kpi" onclick="go('approvals')"><span class="kpi-lbl">Approvals</span><span class="kpi-val">${S.approvals.length}</span></button>
+          <button type="button" class="card kpi" onclick="go('jobs')"><span class="kpi-lbl">Tracked Jobs</span><span class="kpi-val">${S.jobs.length}</span></button>
+          <button type="button" class="card kpi" onclick="go('pipeline')"><span class="kpi-lbl">Applications</span><span class="kpi-val">${S.applications.length}</span></button>
+          <button type="button" class="card kpi" onclick="go('interviews')"><span class="kpi-lbl">Interviews</span><span class="kpi-val">${S.interviews.length}</span></button>
+          <button type="button" class="card kpi" onclick="go('console')"><span class="kpi-lbl">LLM Cost</span><span class="kpi-val">$${(S.cost_today||0).toFixed(2)}</span></button>
         </div>
-      </div>
 
-      <div class="grid">
-        <div class="card clickable" onclick="go('approvals')"><strong class="big">${S.approvals.length}</strong><span class="lbl">Needs your decision →</span></div>
-        <div class="card clickable" onclick="go('jobs')"><strong class="big">${S.jobs.length}</strong><span class="lbl">Tracked jobs →</span></div>
-        <div class="card clickable" onclick="go('pipeline')"><strong class="big">${S.applications.length}</strong><span class="lbl">Active pipeline →</span></div>
-        <div class="card clickable" onclick="go('interviews')"><strong class="big">${S.interviews.length}</strong><span class="lbl">Upcoming interviews →</span></div>
-        <div class="card clickable" onclick="go('console')"><strong class="big mono">$${(S.cost_today||0).toFixed(4)}</strong><span class="lbl">LLM cost today →</span></div>
-      </div>
+        <div class="card span-4 kpi" onclick="go('pipeline')">
+          <div class="card-title">Pipeline Summary</div>
+          <p class="mono" style="color:var(--text-muted);margin:8px 0 0;">Applied ${bySt('applied')} · Screening ${bySt('screening')} · Interview ${bySt('interview')} · Offer ${bySt('offer')}</p>
+        </div>
+        <div class="card span-4 kpi" onclick="go('interviews')">
+          <div class="card-title">Next Interview</div>
+          <p style="color:var(--text-muted);margin:8px 0 0;">${nextIv ? `${nextIv.title} @ ${nextIv.company} (${nextIv.starts_at.slice(0,10)})` : "None scheduled — practice in Mock Studio →"}</p>
+        </div>
+        <div class="card span-4 kpi" onclick="go('console')">
+          <div class="card-title">Last Agent Action</div>
+          <p style="color:var(--text-muted);margin:8px 0 0;">${humanizeDecision(lastDec)}</p>
+        </div>
 
-      <div class="grid">
-        <div class="card clickable" onclick="go('pipeline')">
-          <strong>Pipeline Summary</strong>
-          <p class="mono" style="color:var(--m);margin:8px 0 0;">Applied ${bySt('applied')} · Screening ${bySt('screening')} · Interview ${bySt('interview')} · Offer ${bySt('offer')}</p>
-        </div>
-        <div class="card clickable" onclick="go('interviews')">
-          <strong>Next Interview</strong>
-          <p style="color:var(--m);margin:8px 0 0;">${nextIv ? `${nextIv.title} @ ${nextIv.company} (${nextIv.starts_at.slice(0,10)})` : "None scheduled — practice in Mock Studio →"}</p>
-        </div>
-        <div class="card clickable" onclick="go('console')">
-          <strong>Last Agent Action</strong>
-          <p style="color:var(--m);margin:8px 0 0;">${humanizeDecision(lastDec)}</p>
-        </div>
-      </div>
-
-      <div class="card">
-        <strong>Pipeline Funnel</strong>
-        <div class="funnel">
-          ${[["Applied","applied"],["Screening","screening"],["Interview","interview"],["Offer","offer"]].map(([lbl,k])=>{
-            const c = bySt(k); const pct = Math.round(100*c/tot);
-            return `<div class="fstep"><div style="display:flex;justify-content:space-between;"><span>${lbl}</span><strong class="mono">${c}</strong></div><div class="fbar"><div style="width:${pct}%"></div></div></div>`;
-          }).join("")}
-        </div>
-      </div>
-
-      <div class="split-2">
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong>Top Matches</strong>
-            <button type="button" onclick="go('jobs')" style="padding:4px 8px;font-size:.76rem;">View all →</button>
+        <div class="card span-8">
+          <div class="card-title">Pipeline Funnel</div>
+          <div class="funnel-list">
+            ${[["Applied","applied"],["Screening","screening"],["Interview","interview"],["Offer","offer"]].map(([lbl,k])=>{
+              const c = bySt(k); const pct = S.applications.length ? Math.round(100*c/tot) : 0;
+              return `<div class="f-row"><div class="f-meta"><span>${lbl}</span><span class="mono">${c} (${pct}%)</span></div><div class="f-track"><div class="f-fill" style="width:${pct}%"></div></div></div>`;
+            }).join("")}
           </div>
-          ${topJobs.length ? topJobs.map(j=>`<div class="list-row" style="cursor:pointer;" onclick="openDrawer('${j.id}')">
-            <div style="display:flex;align-items:center;gap:10px;"><span class="avatar">${mono(j.company)}</span><div><strong>${j.company}</strong><div style="font-size:.8rem;color:var(--m);">${j.title}</div></div></div>
-            <span class="pill ok mono">${j.score?j.score.fit:"-"}/100</span>
-          </div>`).join("") : `<p style="color:var(--m);margin:8px 0 0;">No jobs tracked yet.</p>`}
         </div>
-        <div class="card">
+
+        <div class="card span-4">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong>Recent Activity</strong>
-            <button type="button" onclick="go('console')" style="padding:4px 8px;font-size:.76rem;">Console →</button>
+            <h2 class="card-title">Recent Activity</h2>
+            <button type="button" onclick="go('console')" style="padding:4px 8px;font-size:12px;">Console →</button>
           </div>
           ${S.decisions.length ? S.decisions.slice(0,5).map(d=>`<div class="list-row">
-            <div><div>${humanizeDecision(d)}</div><div style="font-size:.76rem;color:var(--m);">${d.reason}</div></div>
+            <div><div style="font-size:13px;">${humanizeDecision(d)}</div><div style="font-size:12px;color:var(--text-muted);">${d.reason}</div></div>
             <span class="pill">${d.verdict}</span>
-          </div>`).join("") : `<p style="color:var(--m);margin:8px 0 0;">No agent activity yet — click Poll Gmail or Send Digest above.</p>`}
+          </div>`).join("") : `<p style="color:var(--text-muted);margin:8px 0 0;">No agent activity yet.</p>`}
+        </div>
+
+        <div class="card span-12">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h2 class="card-title">Top Matches</h2>
+            <button type="button" onclick="go('jobs')" style="padding:4px 8px;font-size:12px;">View all →</button>
+          </div>
+          <div class="table-wrap">
+            <table><thead><tr><th>Fit</th><th>Company</th><th>Role</th><th>Location</th><th>Source</th></tr></thead><tbody>
+              ${topJobs.map(j=>`<tr class="row-click" onclick="openDrawer('${j.id}')">
+                <td class="mono" style="color:var(--accent);font-weight:600;">${j.score?j.score.fit:"-"}</td>
+                <td><div style="display:flex;align-items:center;gap:8px;"><span class="avatar">${mono(j.company)}</span><strong>${j.company}</strong></div></td>
+                <td>${j.title}</td><td>${j.location||"India"}</td><td><span class="pill">${(j.sources||[j.source]).join(", ")}</span></td>
+              </tr>`).join("") || '<tr><td colspan="5" style="color:var(--text-muted)">No jobs tracked yet.</td></tr>'}
+            </tbody></table>
+          </div>
         </div>
       </div>`;
   } else if(page === "approvals"){
@@ -488,9 +625,9 @@ function render(){
   } else if(page === "jobs"){
     const rows = S.jobs.filter(j=>!q||(j.title+j.company+j.location).toLowerCase().includes(q));
     v.innerHTML = pageHead("Jobs", "Scored roles matched against your Senior SDET profile. Click any row for fit breakdown and DM templates.", `<button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`) +
-      (rows.length ? `<div class="card"><table><thead><tr><th>Fit</th><th>Company</th><th>Role</th><th>Location</th><th>Salary</th><th>Source</th></tr></thead><tbody>
+      (rows.length ? `<div class="card table-wrap"><table><thead><tr><th>Fit</th><th>Company</th><th>Role</th><th>Location</th><th>Salary</th><th>Source</th></tr></thead><tbody>
         ${rows.map(j=>`<tr class="row-click" onclick="openDrawer('${j.id}')">
-          <td class="mono" style="color:var(--cy);font-weight:700;">${j.score?j.score.fit:"-"}</td>
+          <td class="mono" style="color:var(--accent);font-weight:600;">${j.score?j.score.fit:"-"}</td>
           <td><div style="display:flex;align-items:center;gap:8px;"><span class="avatar">${mono(j.company)}</span><strong>${j.company}</strong></div></td>
           <td>${j.title}</td><td>${j.location}</td><td>${j.salary_text||"Undisclosed"}</td><td><span class="pill">${(j.sources||[j.source]).join(", ")}</span></td>
         </tr>`).join("")}
@@ -504,8 +641,8 @@ function render(){
           <div class="col-head"><span>${c.toUpperCase()}</span><span class="mono">${cards.length}</span></div>
           ${cards.map(a=>`<div class="kcard" draggable="true" ondragstart="event.dataTransfer.setData('id','${a.id}')">
             <div style="display:flex;align-items:center;gap:8px;"><span class="avatar">${mono(a.company)}</span><strong>${a.company}</strong></div>
-            <div style="font-size:.82rem;color:var(--m);margin:8px 0;">${a.title}</div>
-            <select style="width:100%;font-size:.76rem;padding:4px 8px;" onchange="moveApp('${a.id}',this.value)">
+            <div style="font-size:13px;color:var(--text-muted);margin:8px 0;">${a.title}</div>
+            <select aria-label="Stage for ${a.company}" style="width:100%;font-size:12px;padding:4px 8px;" onchange="moveApp('${a.id}',this.value)">
               ${cols.map(st=>`<option value="${st}" ${st===a.status?'selected':''}>${st}</option>`).join("")}
             </select>
           </div>`).join("")}
@@ -513,7 +650,7 @@ function render(){
       }).join("")}</div>`;
   } else if(page === "inbox"){
     v.innerHTML = pageHead("Recruiter Inbox", "Triaged recruiter emails, prompt-injection alerts, and policy-gated reply drafts.", `<button class="primary" onclick="pollGmail()">Poll Gmail Now</button>`) +
-      (S.threads.length ? S.threads.map(t=>`<div class="card"><strong>${t.subject}</strong> <span class="pill">${t.category}</span>${t.injection_flag?'<span class="pill warn">INJECTION FLAGGED</span>':''}<p>${t.snippet}</p>${t.draft?`<pre class="mono">${t.draft}</pre>`:""}</div>`).join("") : emptyState("mail","Inbox is clear","No triaged recruiter emails yet. Poll Gmail to scan recent messages and job alerts.","Poll Gmail Now","pollGmail()"));
+      (S.threads.length ? S.threads.map(t=>`<div class="card"><strong>${t.subject}</strong> <span class="pill">${t.category}</span>${t.injection_flag?'<span class="pill danger">INJECTION FLAGGED</span>':''}<p>${t.snippet}</p>${t.draft?`<pre class="mono">${t.draft}</pre>`:""}</div>`).join("") : emptyState("mail","Inbox is clear","No triaged recruiter emails yet. Poll Gmail to scan recent messages and job alerts.","Poll Gmail Now","pollGmail()"));
   } else if(page === "interviews"){
     v.innerHTML = pageHead("Interviews", "Detected interview invites, Google Calendar links, and STAR prep packs.", `<button class="primary" onclick="go('mock')">Practice Mock</button>`) +
       (S.interviews.length ? S.interviews.map(i=>`<div class="card"><strong>${i.title} — ${i.company}</strong><div class="mono">${i.starts_at} · ${i.mode}</div></div>`).join("") : emptyState("calendar","No interviews scheduled yet","Detected interview invites from Gmail appear here automatically with STAR prep packs.","Open Mock Interview Studio","go('mock')"));
@@ -521,23 +658,23 @@ function render(){
     v.innerHTML = pageHead("Mock Interview Studio", "Role- and category-specific interview practice powered by Gemini and your verified resume.", `<span class="pill ok">Gemini-Powered</span>`) + `
       <div class="card">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;">
-          <select id="mRole">
+          <select id="mRole" aria-label="Role">
             <option>Senior SDET</option><option>SDET Lead</option>
             <option>Test Automation Architect</option><option>Backend &amp; API Quality</option>
           </select>
-          <select id="mCat">
+          <select id="mCat" aria-label="Category">
             <option>CI/CD &amp; Flake Control</option><option>Playwright &amp; UI Architecture</option>
             <option>API &amp; Contract Testing</option><option>System Design (StreamGuard)</option>
             <option>Performance &amp; Observability (k6/Datadog)</option><option>Behavioral / STAR</option>
           </select>
-          <input id="mComp" placeholder="Target company (optional)" />
+          <input id="mComp" placeholder="Target company (optional)" aria-label="Target company" />
           <button class="primary" onclick="genMockQ()">Generate Question</button>
         </div>
       </div>
       <div class="card" id="mQCard" style="display:none;">
-        <strong style="color:var(--cy);">Interviewer Question</strong>
-        <p id="mQText" style="font-size:1.02rem;margin:8px 0 12px;"></p>
-        <textarea id="mAns" rows="5" style="width:100%;" placeholder="Type your STAR / technical architecture answer here..."></textarea>
+        <div class="card-title" style="color:var(--accent);">Interviewer Question</div>
+        <p id="mQText" style="font-size:15px;margin:8px 0 12px;"></p>
+        <textarea id="mAns" rows="5" style="width:100%;" placeholder="Type your STAR / technical architecture answer here…" aria-label="Your answer"></textarea>
         <div style="display:flex;gap:8px;margin-top:12px;">
           <button class="primary" onclick="evalMockA()">Evaluate Answer</button>
           <button onclick="genMockQ()">Next Question</button>
@@ -546,24 +683,29 @@ function render(){
       <div class="card" id="mEvalCard" style="display:none;"></div>`;
   } else if(page === "analytics"){
     v.innerHTML = pageHead("Analytics & Offers", "Source bake-off conversion metrics and recurring skill gaps across tracked JDs.") + `
-      <div class="grid">
-        <div class="card"><strong>Source Bake-Off</strong>
+      <div class="bento">
+        <div class="card span-8 table-wrap"><div class="card-title" style="margin-bottom:8px;">Source Bake-Off</div>
           <table><thead><tr><th>Source</th><th>Found</th><th>Apps</th><th>Replies</th></tr></thead><tbody>
           ${(A.sources||[]).map(s=>`<tr><td>${s.source}</td><td class="mono">${s.found}</td><td class="mono">${s.applications}</td><td class="mono">${s.replies}</td></tr>`).join("")}
           </tbody></table>
         </div>
-        <div class="card"><strong>Skill-Gap Radar</strong>
-          <div class="chips" style="margin-top:12px;">
-            ${(A.skill_gaps||[]).map(([k,n])=>`<span class="chip miss">${k} (${n})</span>`).join("") || '<span class="chip">No gaps logged yet</span>'}
+        <div class="card span-4"><div class="card-title" style="margin-bottom:12px;">Skill-Gap Radar</div>
+          <div class="chips">
+            ${(A.skill_gaps||[]).map(([k,n])=>`<span class="pill warn">${k} (${n})</span>`).join("") || '<span class="pill">No gaps logged yet</span>'}
           </div>
         </div>
       </div>`;
   } else if(page === "console"){
     v.innerHTML = pageHead("Agent Console", "Live audit log of every policy decision, webhook, and agent run.", `<button onclick="runDigest()">Run Digest</button>`) +
-      (S.decisions.length ? `<div class="card"><div class="mono">${S.decisions.map(d=>`<div style="padding:6px 0;border-bottom:1px solid var(--b);">[${d.at}] ${d.actor}.${d.action}(${d.target}) => <strong>${d.verdict}</strong> — ${d.reason}</div>`).join("")}</div></div>` : emptyState("terminal","No agent events yet","Every policy check, skip, and webhook event is audited here.","Send Morning Digest","runDigest()"));
+      (S.decisions.length ? `<div class="card"><div class="mono">${S.decisions.map(d=>`<div style="padding:6px 0;border-bottom:1px solid var(--border);">[${d.at}] ${d.actor}.${d.action}(${d.target}) => <strong>${d.verdict}</strong> — ${d.reason}</div>`).join("")}</div></div>` : emptyState("terminal","No agent events yet","Every policy check, skip, and webhook event is audited here.","Send Morning Digest","runDigest()"));
   } else if(page === "settings"){
+    const ig = S.integrations || {};
     v.innerHTML = pageHead("Settings & Policy", "Facts sheet, integration health, and safety guardrails enforced in Python.", `<button class="primary" onclick="toggleDry()">Toggle Dry-Run (${S.dry_run?'ON':'OFF'})</button>`) +
-      `<div class="card"><pre class="mono" style="white-space:pre-wrap;margin:0;">${JSON.stringify({integrations:S.integrations,facts:S.facts},null,2)}</pre></div>`;
+      `<div class="card"><div class="chips" style="margin-bottom:12px;">
+        <span class="pill ${ig.gmail?.token_present?'ok':'warn'}">Gmail OAuth ${ig.gmail?.token_present?'Ready':'Pending'}</span>
+        <span class="pill ${ig.telegram?.configured?'ok':'warn'}">Telegram ${ig.telegram?.configured?'Ready':'Pending'}</span>
+        <span class="pill ok">LLM: ${(ig.llm?.provider||'gemini').toUpperCase()}</span>
+      </div><pre class="mono" style="white-space:pre-wrap;margin:0;">${JSON.stringify({integrations:S.integrations,facts:S.facts},null,2)}</pre></div>`;
   }
 }
 
@@ -634,11 +776,14 @@ $("#addForm").onsubmit = async e => {
   });
   e.target.reset(); $("#addDialog").close(); toast("Job added to pipeline"); refresh();
 };
-document.addEventListener("keydown", e => { if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){ e.preventDefault(); openPalette(); }});
+document.addEventListener("keydown", e => {
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){ e.preventDefault(); openPalette(); }
+  if(e.key==="Escape" && $("#drawerBg").classList.contains("open")) $("#drawerBg").classList.remove("open");
+});
 
 $("#searchIcon").innerHTML = svg("search", 15);
 buildNav();
-applyTheme(localStorage.getItem("orbit-theme") === "dark" ? "dark" : "light");
+applyTheme(localStorage.getItem("orbit-theme") === "light" ? "light" : "dark");
 refresh();
 </script>
 </body>
