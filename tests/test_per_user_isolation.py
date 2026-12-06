@@ -44,8 +44,10 @@ def test_per_user_isolation_and_cost_cap(tmp_path, monkeypatch):
     assert [j["company"] for j in st["jobs"]] == ["AliceCo"]
     assert st["applications"][0]["company"] == "AliceCo"
 
-    # Logout reverts to default local user
+    # Logout returns 401 on unauthenticated /api/state; signing in as local restores local view
     client.post("/api/auth/logout")
+    assert client.get("/api/state").status_code == 401
+    client.post("/api/auth/session", json={"user_id": "local"})
     st_local = client.get("/api/state").json()
     assert st_local["user_id"] == "local"
     assert [j["company"] for j in st_local["jobs"]] == ["LocalCo"]

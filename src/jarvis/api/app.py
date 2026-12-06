@@ -151,6 +151,55 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
     app.state.policy = policy
     app.state.notifier = notifier
 
+    from ..security import LEGAL_VERSIONS, RateLimiterAndBulkDetector, load_branding
+    from ..llm.registry import load_model_registry, load_plans_config
+    from ..llm.resolver import resolve_llm_client
+
+    limiter = RateLimiterAndBulkDetector()
+
+    @app.middleware("http")
+    async def security_middleware(request: Request, call_next):
+        from fastapi.responses import JSONResponse
+
+        path = request.url.path
+        ip = request.client.host if request.client else "127.0.0.1"
+        uid_hdr = current_user(request) if (not s.enable_multi_user or request.cookies.get("orbit_session") or request.headers.get("X-Orbit-User")) else ""
+
+        # Enforce auth on data routes when multi-user mode is enabled
+        if s.enable_multi_user and path.startswith("/api/") and not path.startswith(("/api/auth/", "/api/legal/")):
+            if not uid_hdr:
+                db.record_security_event("auth_failed", "", ip, path, "Missing session")
+                return JSONResponse({"detail": "Authentication required"}, status_code=401)
+
+        # Rate limit (stricter on expensive/revealing routes)
+        expensive = any(k in path for k in ("/score", "/mock", "/export", "/ai/test", "/jobs/fetch"))
+        limit = 15 if expensive else 120
+        rl_key = f"{uid_hdr or ip}:{path.split('/')[2] if path.startswith('/api/') and len(path.split('/'))>2 else 'root'}"
+        if path.startswith("/api/") and not limiter.check_rate(rl_key, limit=limit):
+            db.record_security_event("rate_limit_429", uid_hdr, ip, path, "Rate limit exceeded")
+            return JSONResponse({"detail": "Rate limit exceeded"}, status_code=429)
+
+        # Bulk-access detection on job endpoints
+        if path.startswith("/api/jobs/") and request.method == "GET":
+            if not limiter.check_bulk_access(uid_hdr or ip, path):
+                db.record_security_event("bulk_access", uid_hdr, ip, path, "Bulk job access flagged")
+                db.log_decision("security", "bulk_access", uid_hdr or ip, "deny", "Unusual bulk job access", user_id=uid_hdr or "local")
+                return JSONResponse({"detail": "Rate limit exceeded"}, status_code=429)
+
+        if path.startswith("/api/"):
+            db.record_security_event("api_call", uid_hdr or "local", ip, path, request.method)
+
+        resp = await call_next(request)
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        resp.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self';"
+        )
+        if path.startswith("/api/"):
+            resp.headers["Cache-Control"] = "no-store"
+        return resp
+
     @app.get("/", response_class=HTMLResponse)
     def home():
         return (WEB_DIR / "dashboard.html").read_text()
@@ -253,6 +302,8 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             "dry_run_count": len(dry_apps),
             "enable_onboarding": s.enable_onboarding,
             "enable_multi_user": s.enable_multi_user,
+            "billing_enabled": s.billing_enabled,
+            "branding": load_branding(),
             "jobs": jobs,
             "applications": apps,
             "approvals": db.pending_approvals(user_id=uid),
@@ -297,7 +348,19 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
 
     @app.post("/api/offers/compare")
     async def offers_compare(request: Request):
+        uid = current_user(request)
         body = await request.json()
+        offer_ids = body.get("offer_ids") or []
+        if offer_ids:
+            offers = []
+            for oid in offer_ids:
+                o = db.get_offer(oid, user_id=uid)
+                if not o:
+                    raise HTTPException(404, f"offer {oid} not found")
+                if not o.get("confirmed"):
+                    raise HTTPException(400, f"offer {oid} requires explicit user confirmation before compare_offers")
+                offers.append(o)
+            return {"ranked": compare_offers(offers)}
         return {"ranked": compare_offers(body.get("offers", []))}
 
     @app.post("/api/jobs/add")
@@ -526,6 +589,7 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
     @app.get("/api/account/export")
     def export_account(request: Request):
         uid = current_user(request)
+        db.record_security_event("export", uid, request.client.host if request.client else "", "/api/account/export", "export")
         return db.export_user_data(uid)
 
     @app.delete("/api/account")
@@ -533,6 +597,105 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         uid = current_user(request)
         db.delete_user_account(uid)
         return {"ok": True, "deleted": uid}
+
+    @app.get("/api/ai/settings")
+    def get_ai_settings_api(request: Request):
+        uid = current_user(request)
+        cfg = db.get_ai_settings(uid)
+        sec = db.load_encrypted_secret(uid, f"llm:{cfg['llm_provider']}")
+        reg = load_model_registry()
+        plans, _ = load_plans_config()
+        plan = plans.get(cfg["plan_id"]) or plans["launch_free"]
+        return {
+            **cfg,
+            "key_configured": bool(sec and sec.get("api_key")),
+            "key_last4": (sec or {}).get("last4", ""),
+            "billing_enabled": s.billing_enabled,
+            "models": {k: {"provider": v.provider, "tier": v.tier, "context_limit": v.context_limit, "input_price_per_1m": v.input_price_per_1m, "output_price_per_1m": v.output_price_per_1m} for k, v in reg.items()},
+            "plan_limits": {
+                "hosted_monthly_cost_cap_usd": plan.hosted_monthly_cost_cap_usd,
+                "hosted_daily_call_cap": plan.hosted_daily_call_cap,
+                "max_calls_per_minute": plan.max_calls_per_minute,
+            },
+        }
+
+    @app.post("/api/ai/settings")
+    async def update_ai_settings_api(request: Request):
+        uid = current_user(request)
+        body = await request.json()
+        return db.save_ai_settings(
+            uid,
+            llm_mode=body.get("llm_mode"),
+            llm_provider=body.get("llm_provider"),
+            llm_model=body.get("llm_model"),
+        )
+
+    @app.post("/api/ai/key")
+    async def save_ai_key_api(request: Request):
+        uid = current_user(request)
+        body = await request.json()
+        provider = str(body.get("provider", "gemini")).strip()
+        api_key = str(body.get("api_key", "")).strip()
+        if not api_key:
+            raise HTTPException(400, "api_key required")
+        last4 = api_key[-4:] if len(api_key) >= 4 else api_key
+        db.store_encrypted_secret(uid, f"llm:{provider}", {"api_key": api_key, "last4": last4}, scopes="llm")
+        return {"ok": True, "provider": provider, "key_last4": last4}
+
+    @app.delete("/api/ai/key")
+    def delete_ai_key_api(request: Request, provider: str = "gemini"):
+        uid = current_user(request)
+        db.revoke_secret(uid, f"llm:{provider}")
+        return {"ok": True, "provider": provider}
+
+    @app.post("/api/ai/test")
+    def test_ai_connection(request: Request):
+        uid = current_user(request)
+        cfg = db.get_ai_settings(uid)
+        reg = load_model_registry()
+        spec = reg.get(cfg["llm_model"])
+        tier = spec.tier if spec else "experimental"
+        reliability = "tested" if tier == "tested" else "may be unreliable"
+        try:
+            client = resolve_llm_client(db, uid, feature="general", settings=s)
+            schema = {"type": "object", "required": ["ok"], "properties": {"ok": {"type": "string"}}}
+            out = client.generate_json('Return JSON: {"ok":"yes"}', schema)
+            return {"ok": True, "tier": tier, "reliability_note": reliability, "sample": out}
+        except Exception as e:
+            return {"ok": False, "tier": tier, "reliability_note": reliability, "error_type": getattr(e, "error_type", "error"), "detail": str(e)}
+
+    @app.get("/api/ai/usage")
+    def get_ai_usage_api(request: Request):
+        uid = current_user(request)
+        cfg = db.get_ai_settings(uid)
+        plans, _ = load_plans_config()
+        plan = plans.get(cfg["plan_id"]) or plans["launch_free"]
+        summary = db.user_usage_summary(uid)
+        pct = round(100 * summary["hosted_month_cost_usd"] / max(plan.hosted_monthly_cost_cap_usd, 0.01), 1)
+        return {**summary, "hosted_monthly_cap_usd": plan.hosted_monthly_cost_cap_usd, "cap_pct": pct, "warn_80": pct >= 80.0}
+
+    @app.get("/api/admin/ai/usage")
+    def get_admin_ai_usage():
+        return db.admin_usage_aggregate()
+
+    @app.get("/api/admin/security-report")
+    def get_admin_security_report():
+        return db.admin_security_report()
+
+    @app.get("/api/legal/status")
+    def legal_status(request: Request):
+        uid = current_user(request)
+        return {"required": LEGAL_VERSIONS, "accepted": db.has_valid_consent(uid, LEGAL_VERSIONS)}
+
+    @app.post("/api/legal/accept")
+    async def accept_legal(request: Request):
+        uid = current_user(request)
+        body = await request.json() if await request.body() else {}
+        docs = body.get("docs") or list(LEGAL_VERSIONS.keys())
+        for d in docs:
+            if d in LEGAL_VERSIONS:
+                db.record_consent(uid, d, LEGAL_VERSIONS[d])
+        return {"ok": True, "accepted": db.has_valid_consent(uid, LEGAL_VERSIONS)}
 
     return app
 

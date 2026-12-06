@@ -22,8 +22,7 @@ SENSITIVE_LEAK_MARKERS = (
     "You are a tough Staff/Principal SDET interviewer",
     "Return strict JSON:",
     "score_rules",
-    "input_price_per_1m",
-    "hosted_monthly_cost_cap_usd",
+    "avoid_title_terms",
 )
 
 

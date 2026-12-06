@@ -390,7 +390,7 @@
     <div>ORBIT<small>Orbital Telemetry</small></div>
   </div>
   <nav id="nav" aria-label="Main navigation"></nav>
-  <div class="side-foot"><span>Ramesh Aravind</span><span class="mono">30d notice</span></div>
+  <div class="side-foot"><span>Ramesh Aravind</span><span class="mono">© 2026 Orbit</span></div>
 </aside>
 
 <div class="main">
@@ -994,17 +994,93 @@ function render(){
       }).join("")}</div>` : emptyState("terminal","No agent events yet","Every policy check, skip, and webhook event is audited here.","Send Morning Digest","runDigest()"));
   } else if(page === "settings"){
     const ig = S.integrations || {};
-    v.innerHTML = pageHead("Settings & Policy", "Facts sheet, integration health, and safety guardrails enforced in Python.", `<button class="primary" onclick="toggleDry()">Toggle Dry-Run (${S.dry_run?'ON':'OFF'})</button>`) +
-      `<div class="card"><div class="chips" style="margin-bottom:12px;">
-        <span class="pill ${ig.gmail?.token_present?'ok':'warn'}">Gmail OAuth ${ig.gmail?.token_present?'Ready':'Pending'}</span>
-        <span class="pill ${ig.telegram?.configured?'ok':'warn'}">Telegram ${ig.telegram?.configured?'Ready':'Pending'}</span>
-        <span class="pill ok">LLM: ${(ig.llm?.provider||'gemini').toUpperCase()}</span>
-      </div><pre class="mono" style="white-space:pre-wrap;margin:0;">${JSON.stringify({integrations:S.integrations,facts:S.facts},null,2)}</pre></div>`;
+    v.innerHTML = pageHead("Settings & Policy", "AI provider mode, BYO key management, usage limits, and safety guardrails.", `<button class="primary" onclick="toggleDry()">Toggle Dry-Run (${S.dry_run?'ON':'OFF'})</button>`) +
+      `<div class="bento">
+        <div class="card span-6" id="aiSettingsCard" style="display:grid;gap:12px;">
+          <h2 class="card-title">AI &amp; Model Settings</h2>
+          <div id="aiSettingsBody" style="color:var(--text-muted);font-size:13px;">Loading AI settings…</div>
+        </div>
+        <div class="card span-6" id="aiUsageCard" style="display:grid;gap:12px;">
+          <h2 class="card-title">AI Usage &amp; Limits</h2>
+          <div id="aiUsageBody" style="color:var(--text-muted);font-size:13px;">Loading usage…</div>
+        </div>
+        <div class="card span-12"><div class="chips" style="margin-bottom:12px;">
+          <span class="pill ${ig.gmail?.token_present?'ok':'warn'}">Gmail OAuth ${ig.gmail?.token_present?'Ready':'Pending'}</span>
+          <span class="pill ${ig.telegram?.configured?'ok':'warn'}">Telegram ${ig.telegram?.configured?'Ready':'Pending'}</span>
+          <span class="pill ok">LLM: ${(ig.llm?.provider||'gemini').toUpperCase()}</span>
+        </div><pre class="mono" style="white-space:pre-wrap;margin:0;">${JSON.stringify({integrations:S.integrations,facts:S.facts},null,2)}</pre></div>
+      </div>`;
+    loadAISettings();
   } else if(page === "onboarding"){
     v.innerHTML = renderOnboarding();
   }
 }
 
+async function loadAISettings(){
+  const [ai, us] = await Promise.all([
+    fetch("/api/ai/settings").then(r=>r.json()),
+    fetch("/api/ai/usage").then(r=>r.json()),
+  ]);
+  const models = Object.entries(ai.models || {});
+  const sb = $("#aiSettingsBody");
+  if(sb){
+    sb.innerHTML = `
+      <div style="display:flex;gap:8px;align-items:center;">
+        <label style="font-size:12px;">Mode
+          <select id="aiMode" onchange="saveAISettings()" style="margin-left:6px;">
+            <option value="hosted" ${ai.llm_mode==='hosted'?'selected':''}>Hosted (Free Launch Tier)</option>
+            <option value="byo" ${ai.llm_mode==='byo'?'selected':''}>Use my own key (BYO)</option>
+          </select>
+        </label>
+        <select id="aiModel" onchange="saveAISettings()" aria-label="Model">
+          ${models.map(([id,m])=>`<option value="${id}" ${id===ai.llm_model?'selected':''}>${id} (${m.tier})</option>`).join("")}
+        </select>
+      </div>
+      <div style="font-size:12px;color:var(--text-muted);">
+        Disclosure: In <strong>${ai.llm_mode.toUpperCase()}</strong> mode, selected resume/email/JD snippets are sent to <strong>${ai.llm_provider}</strong>.
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <input id="aiKeyInput" type="password" placeholder="${ai.key_configured?`Saved (••••${ai.key_last4}) — enter new to replace`:'Enter provider API key (write-only)'}" style="flex:1;min-width:180px;" aria-label="Provider API key" />
+        <button type="button" class="primary" onclick="saveAIKey('${ai.llm_provider}')">Save Key</button>
+        ${ai.key_configured?`<button type="button" onclick="deleteAIKey('${ai.llm_provider}')">Delete</button>`:""}
+        <button type="button" onclick="testAI()">Test Connection</button>
+      </div>
+      <div id="aiTestOut" class="mono" style="font-size:12px;"></div>`;
+  }
+  const ub = $("#aiUsageBody");
+  if(ub){
+    ub.innerHTML = `
+      <div class="chips">
+        <span class="pill">Plan: ${ai.plan_id}</span>
+        <span class="pill ${us.warn_80?'warn':'ok'}">Hosted: $${us.hosted_month_cost_usd.toFixed(4)} / $${us.hosted_monthly_cap_usd.toFixed(2)} (${us.cap_pct}%)</span>
+        <span class="pill">Calls this month: ${us.total_calls}</span>
+      </div>
+      ${us.warn_80?`<div class="pill warn">Warning: Above 80% of hosted monthly cap — switch to BYO key anytime.</div>`:""}
+      <div class="mono" style="font-size:12px;color:var(--text-muted);">Daily hosted calls: ${us.hosted_daily_calls} / ${ai.plan_limits?.hosted_daily_call_cap || 60}</div>`;
+  }
+}
+async function saveAISettings(){
+  const llm_mode = $("#aiMode")?.value;
+  const llm_model = $("#aiModel")?.value;
+  await fetch("/api/ai/settings", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({llm_mode, llm_model})});
+  toast("AI settings updated"); loadAISettings();
+}
+async function saveAIKey(provider){
+  const api_key = $("#aiKeyInput")?.value || "";
+  if(!api_key) return toast("Enter an API key first");
+  await fetch("/api/ai/key", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({provider, api_key})});
+  toast("BYO key saved (encrypted)"); loadAISettings();
+}
+async function deleteAIKey(provider){
+  await fetch(`/api/ai/key?provider=${encodeURIComponent(provider)}`, {method:"DELETE"});
+  toast("BYO key deleted"); loadAISettings();
+}
+async function testAI(){
+  const out = $("#aiTestOut");
+  if(out) out.textContent = "Testing connection & JSON schema…";
+  const r = await fetch("/api/ai/test", {method:"POST"}).then(x=>x.json());
+  if(out) out.textContent = r.ok ? `OK (${r.tier} — ${r.reliability_note})` : `Error (${r.error_type}): ${r.detail}`;
+}
 let OB = { step: 0, extracted: null, readiness: null, verified: null, matches: [], connections: null };
 async function obUpload(){
   const roles = ($("#obRoles")?.value || "Senior SDET").split(",").map(s=>s.trim()).filter(Boolean);
