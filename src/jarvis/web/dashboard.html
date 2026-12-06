@@ -10,39 +10,56 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #0A0B10;
-    --surface: rgba(255,255,255,0.04);
-    --surface-opaque: #11131B;
-    --surface-hover: rgba(255,255,255,0.07);
-    --border: rgba(255,255,255,0.08);
-    --text: #EDEEF2;
-    --text-muted: #8B8FA3;
-    --accent: #6366F1;
-    --accent-soft: rgba(99,102,241,0.15);
+    --bg: #07080C;
+    --surface: #0E1018;
+    --surface-opaque: #0E1018;
+    --surface-2: #151826;
+    --surface-hover: #151826;
+    --border: #232842;
+    --text: #E8EAF2;
+    --text-muted: #7C829D;
+    --muted: #7C829D;
+    --accent: #7C8CFF;
+    --accent-soft: rgba(124,140,255,0.14);
+    --signal: #38E8C6;
     --success: #22C55E;
-    --warning: #F59E0B;
-    --danger: #EF4444;
+    --warning: #F5A524;
+    --danger: #FF5C6C;
+    --grid-line: rgba(124,140,255,0.04);
     --card-shadow: none;
   }
   [data-theme="light"] {
-    --bg: #F6F7FB;
+    --bg: #F4F5F9;
     --surface: #FFFFFF;
     --surface-opaque: #FFFFFF;
-    --surface-hover: #EEF0F6;
-    --border: #E4E6EE;
-    --text: #12131A;
-    --text-muted: #5E6275;
-    --card-shadow: 0 1px 2px rgba(16,24,40,0.06);
+    --surface-2: #EEF0F7;
+    --surface-hover: #EEF0F7;
+    --border: #DFE2EE;
+    --text: #0F1220;
+    --text-muted: #5A6078;
+    --muted: #5A6078;
+    --accent: #4F5BFF;
+    --accent-soft: rgba(79,91,255,0.10);
+    --signal: #0D9488;
+    --success: #16A34A;
+    --warning: #D97706;
+    --danger: #DC2626;
+    --grid-line: rgba(15,18,32,0.04);
+    --card-shadow: 0 1px 2px rgba(15,18,32,0.05);
   }
   * { box-sizing: border-box; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: 0 0 0 1px var(--accent); }
   body {
     margin: 0;
     font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 14px;
     font-weight: 400;
     line-height: 1.5;
-    background: radial-gradient(ellipse 60rem 28rem at 0% 0%, rgba(99,102,241,0.06), transparent 65%), var(--bg);
+    background-color: var(--bg);
+    background-image:
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+    background-size: 48px 48px;
     color: var(--text);
     display: flex;
     min-height: 100vh;
@@ -73,8 +90,25 @@
     font-size: 15px;
     letter-spacing: 0.06em;
   }
+  .brand-logo { position: relative; width: 28px; height: 28px; display: inline-flex; flex-shrink: 0; }
+  .brand-logo .sat {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--signal);
+    top: 50%;
+    left: 50%;
+    margin: -2.5px 0 0 -2.5px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .brand:hover .sat { opacity: 1; animation: satOrbit 2.4s linear infinite; }
+  @keyframes satOrbit {
+    from { transform: rotate(0deg) translateX(15px); }
+    to { transform: rotate(360deg) translateX(15px); }
+  }
   .brand small { display: block; font-size: 11px; font-weight: 500; letter-spacing: 0.02em; color: var(--text-muted); }
-  .orb { width: 10px; height: 10px; border-radius: 999px; background: var(--accent); flex-shrink: 0; }
   .nav-label {
     font-size: 12px;
     font-weight: 500;
@@ -159,12 +193,27 @@
   .pill.ok { background: rgba(34,197,94,0.12); color: var(--success); border-color: transparent; }
   .pill.warn { background: rgba(245,158,11,0.12); color: var(--warning); border-color: transparent; }
   .pill.danger { background: rgba(239,68,68,0.12); color: var(--danger); border-color: transparent; }
+  .led { width: 7px; height: 7px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+  .led.ok { background: var(--success); box-shadow: 0 0 6px var(--success); }
+  .led.warn { background: var(--warning); box-shadow: 0 0 6px var(--warning); }
+  .led.danger { background: var(--danger); box-shadow: 0 0 6px var(--danger); }
+  .mission-clock {
+    font-family: "JetBrains Mono", monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-2);
+    white-space: nowrap;
+  }
   button, input, select, textarea {
     font: inherit;
     color: var(--text);
     background: var(--surface-opaque);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 8px;
     padding: 8px 12px;
     transition: background 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
   }
@@ -220,17 +269,17 @@
   .card {
     background: var(--surface-opaque);
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: 12px;
     padding: 20px;
     box-shadow: var(--card-shadow);
     transition: background 150ms ease-out, border-color 150ms ease-out;
   }
   .card-title { font-size: 14px; font-weight: 600; margin: 0; }
   .kpi { cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 8px; width: 100%; }
-  .kpi:hover { background: var(--surface-hover); border-color: var(--accent); }
-  .kpi-lbl { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
-  .kpi-val { font-family: "JetBrains Mono", monospace; font-size: 32px; font-weight: 600; line-height: 1.1; color: var(--text); }
-  .mono { font-family: "JetBrains Mono", monospace; font-size: 13px; }
+  .kpi:hover { background: var(--surface-hover); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .kpi-lbl { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-family: "JetBrains Mono", monospace; }
+  .kpi-val { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; font-size: 32px; font-weight: 600; line-height: 1.1; color: var(--text); }
+  .mono { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; font-size: 13px; }
   .table-wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { padding: 12px 10px; border-bottom: 1px solid var(--border); text-align: left; }
@@ -243,6 +292,40 @@
     font-size: 11px; font-weight: 700; font-family: "JetBrains Mono", monospace;
     background: var(--accent-soft); color: var(--accent); flex-shrink: 0;
   }
+  .orbit-hero {
+    background: radial-gradient(circle at 50% 48%, rgba(56,232,198,0.08), rgba(124,140,255,0.04) 45%, transparent 70%), var(--surface-opaque);
+  }
+  .orbit-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .orbit-svg-wrap { position: relative; display: flex; justify-content: center; align-items: center; padding: 8px 0; }
+  .orbit-svg { width: 100%; max-width: 400px; height: auto; overflow: visible; }
+  .orbit-ring { transform-origin: 210px 210px; animation: orbitSpin var(--dur, 75s) linear infinite; }
+  .orbit-svg-wrap:hover .orbit-ring, .orbit-svg-wrap:focus-within .orbit-ring { animation-play-state: paused; }
+  @keyframes orbitSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .orbit-dot { cursor: pointer; transition: r 150ms ease-out; }
+  .orbit-dot:hover, .orbit-dot:focus-visible { outline: none; filter: drop-shadow(0 0 6px var(--signal)); }
+  .orbit-tooltip {
+    min-height: 36px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .orbit-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 12px; }
+  .orbit-leg-item { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+  .orbit-mobile-list { display: none; gap: 8px; margin-top: 8px; }
+  .log-row { display: grid; grid-template-columns: 48px 72px 1fr auto; align-items: start; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .log-row:last-child { border-bottom: 0; }
+  .log-ts { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text-muted); }
+  .log-lvl { font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 6px; text-align: center; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted); }
+  .log-lvl.dry { color: var(--warning); border-color: rgba(245,165,36,0.35); }
+  .log-lvl.deny { color: var(--danger); border-color: rgba(255,92,108,0.35); }
+  .log-lvl.ok { color: var(--success); border-color: rgba(34,197,94,0.35); }
   .funnel-list { display: grid; gap: 12px; margin-top: 16px; }
   .f-row { display: grid; gap: 6px; }
   .f-meta { display: flex; justify-content: space-between; font-size: 13px; }
@@ -293,12 +376,19 @@
     .content { padding: 16px; }
     .kpi-row { grid-template-columns: 1fr; }
     .span-8, .span-4, .span-6, .span-12 { grid-column: span 12; }
+    .orbit-svg-wrap, .orbit-tooltip { display: none; }
+    .orbit-mobile-list { display: grid; }
+    .mission-clock { display: none; }
+    .log-row { grid-template-columns: 44px 64px 1fr; }
   }
 </style>
 </head>
 <body>
 <aside>
-  <div class="brand"><img src="/assets/orbit-icon.svg" alt="Orbit" width="28" height="28" style="flex-shrink:0;border-radius:7px;" /><div>ORBIT<small>Career Mission Control</small></div></div>
+  <div class="brand">
+    <span class="brand-logo"><img src="/assets/orbit-icon.svg" alt="Orbit" width="28" height="28" style="border-radius:7px;" /><span class="sat" aria-hidden="true"></span></span>
+    <div>ORBIT<small>Orbital Telemetry</small></div>
+  </div>
   <nav id="nav" aria-label="Main navigation"></nav>
   <div class="side-foot"><span>Ramesh Aravind</span><span class="mono">30d notice</span></div>
 </aside>
@@ -307,10 +397,11 @@
   <header>
     <div class="header-inner">
       <div class="top-left">
-        <span class="pill ok" id="statusPill">Ready</span>
-        <button type="button" class="pill warn dry-toggle" id="dryBtn" title="Dry-run prevents real submissions and external sends">
-          <span id="dryText">Dry-Run ON</span>
+        <span class="pill ok" id="statusPill"><span class="led ok"></span><span>Ready</span></span>
+        <button type="button" class="pill warn dry-toggle" id="dryBtn" title="Dry-run: no applications will be sent">
+          <span class="led warn" id="dryLed"></span><span id="dryText">Dry-Run ON</span>
         </button>
+        <span class="mission-clock" id="missionClock" aria-label="Mission clock">IST --:-- · NEXT DIGEST 07:30</span>
       </div>
       <div class="top-right">
         <div class="search-combo">
@@ -432,8 +523,142 @@ function fmtCost(c){
   return "$" + n.toFixed(2);
 }
 
+function updateClock(){
+  const now = new Date();
+  const ist = new Date(now.toLocaleString("en-US", {timeZone:"Asia/Kolkata"}));
+  const hh = String(ist.getHours()).padStart(2,"0");
+  const mm = String(ist.getMinutes()).padStart(2,"0");
+  const next = new Date(ist);
+  next.setHours(7, 30, 0, 0);
+  if(next <= ist) next.setDate(next.getDate() + 1);
+  const diffMin = Math.max(0, Math.round((next - ist) / 60000));
+  const dh = Math.floor(diffMin / 60), dm = diffMin % 60;
+  const el = $("#missionClock");
+  if(el) el.textContent = `IST ${hh}:${mm} · NEXT DIGEST 07:30 in ${dh}h ${dm}m`;
+}
+
+function logTime(iso){
+  if(!iso) return "--:--";
+  const d = new Date(iso);
+  if(isNaN(d)) return iso.slice(11,16) || "--:--";
+  return d.toLocaleTimeString("en-GB", {hour:"2-digit", minute:"2-digit", hour12:false});
+}
+
+function logLevel(d){
+  if(!d) return {cls:"", lbl:"INFO"};
+  if(d.verdict === "dry_run") return {cls:"dry", lbl:"DRY-RUN"};
+  if(d.verdict === "deny") return {cls:"deny", lbl:"DENY"};
+  if(d.verdict === "allow" || d.verdict === "approved") return {cls:"ok", lbl:"ALLOW"};
+  if(d.actor === "mock_interview") return {cls:"ok", lbl:"MOCK"};
+  return {cls:"", lbl:(d.verdict||"SYS").toUpperCase().slice(0,7)};
+}
+
+function daysInStage(iso){
+  if(!iso) return 0;
+  const diff = Date.now() - new Date(iso).getTime();
+  return Math.max(0, Math.floor(diff / 86400000));
+}
+
+let orbitListView = false;
+function toggleOrbitView(){ orbitListView = !orbitListView; render(); }
+
+function renderOrbitMap(realApps, dryApps){
+  const stages = [
+    {key:"applied", label:"Applied", r:150, dur:"90s", color:"var(--accent)"},
+    {key:"screening", label:"Screening", r:116, dur:"78s", color:"var(--accent)"},
+    {key:"interview", label:"Interview", r:82, dur:"68s", color:"var(--signal)"},
+    {key:"offer", label:"Offer", r:48, dur:"60s", color:"var(--signal)"},
+  ];
+  const jobMap = Object.fromEntries(S.jobs.map(j => [j.id, j]));
+  const items = [];
+  stages.forEach(st => {
+    const list = realApps.filter(a => a.status === st.key);
+    list.forEach((a, idx) => {
+      const angle = (2 * Math.PI * idx) / Math.max(list.length, 1);
+      const fit = jobMap[a.job_id]?.score?.fit ?? "-";
+      items.push({
+        id: a.id, job_id: a.job_id, company: a.company, title: a.title, stage: st.label,
+        stageKey: st.key, r: st.r, dur: st.dur, angle, dry: false, fit, days: daysInStage(a.updated_at), color: st.color,
+      });
+    });
+  });
+  dryApps.forEach((a, idx) => {
+    const angle = (2 * Math.PI * idx) / Math.max(dryApps.length, 1);
+    const fit = jobMap[a.job_id]?.score?.fit ?? "-";
+    items.push({
+      id: a.id, job_id: a.job_id, company: a.company, title: a.title, stage: "SIM (Dry-Run)",
+      stageKey: "dry_run", r: 182, dur: "95s", angle, dry: true, fit, days: daysInStage(a.updated_at), color: "var(--warning)",
+    });
+  });
+
+  const tot = Math.max(realApps.length, 1);
+  const counts = Object.fromEntries(stages.map(s => [s.key, realApps.filter(a => a.status === s.key).length]));
+
+  const svgRings = [
+    `<circle cx="210" cy="210" r="182" fill="none" stroke="var(--warning)" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="4 4" />
+     <text x="210" y="23" text-anchor="middle" fill="var(--warning)" font-size="10" font-family="JetBrains Mono, monospace">SIM</text>`,
+    ...stages.map(s => `<circle cx="210" cy="210" r="${s.r}" fill="none" stroke="${s.key==='interview'||s.key==='offer'?'var(--signal)':'var(--border)'}" stroke-opacity="${s.key==='interview'?'0.55':'0.85'}" stroke-width="${s.key==='interview'?1.5:1}" />`),
+    `<circle cx="210" cy="210" r="24" fill="var(--surface-2)" stroke="var(--signal)" stroke-width="1.5" />
+     <text x="210" y="214" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="600" font-family="JetBrains Mono, monospace">Offer</text>`,
+  ].join("");
+
+  const dotsByRing = [...stages.map(s => ({key:s.key, dur:s.dur})), {key:"dry_run", dur:"95s"}].map(rg => {
+    const rItems = items.filter(it => it.stageKey === rg.key);
+    const circles = rItems.map(it => {
+      const cx = (210 + it.r * Math.cos(it.angle)).toFixed(1);
+      const cy = (210 + it.r * Math.sin(it.angle)).toFixed(1);
+      const tip = `${it.title} @ ${it.company} · Fit ${it.fit} · ${it.days}d in ${it.stage}`;
+      return `<circle class="orbit-dot" cx="${cx}" cy="${cy}" r="${it.dry?5:5.5}"
+        fill="${it.dry?'var(--surface-opaque)':it.color}" stroke="${it.color}" stroke-width="${it.dry?2:1.5}"
+        data-stage="${it.stageKey}" data-dry-run="${it.dry?'1':'0'}"
+        tabindex="0" role="button" aria-label="${tip}"
+        onmouseenter="setOrbitTip('${tip.replace(/'/g,"&#39;")}')"
+        onfocus="setOrbitTip('${tip.replace(/'/g,"&#39;")}')"
+        onclick="openDrawer('${it.job_id}')"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDrawer('${it.job_id}');}" />`;
+    }).join("");
+    return `<g class="orbit-ring" style="--dur:${rg.dur}">${circles}</g>`;
+  }).join("");
+
+  const tableHtml = `<div class="table-wrap" style="margin-top:8px;">
+    <table><thead><tr><th>Stage</th><th>Company</th><th>Role</th><th>Fit</th><th>Days</th><th>Mode</th></tr></thead><tbody>
+    ${items.map(it => `<tr class="row-click" onclick="openDrawer('${it.job_id}')">
+      <td>${it.stage}</td><td><strong>${it.company}</strong></td><td>${it.title}</td>
+      <td class="mono">${it.fit}</td><td class="mono">${it.days}d</td>
+      <td><span class="pill ${it.dry?'warn':'ok'}">${it.dry?'SIM':'REAL'}</span></td>
+    </tr>`).join("") || '<tr><td colspan="6" style="color:var(--text-muted)">No applications tracked yet.</td></tr>'}
+    </tbody></table></div>`;
+
+  const legend = stages.map(s => {
+    const c = counts[s.key];
+    const pct = realApps.length ? Math.round(100 * c / tot) : 0;
+    return `<span class="orbit-leg-item"><span class="led" style="background:${s.color};box-shadow:none;"></span>${s.label}: <strong>${c}</strong> (${pct}%)</span>`;
+  }).join("") + `<span class="orbit-leg-item"><span class="led" style="background:transparent;border:1.5px solid var(--warning);"></span>SIM: <strong>${dryApps.length}</strong></span>`;
+
+  const mobileList = stages.map(s => {
+    const c = counts[s.key]; const pct = realApps.length ? Math.round(100 * c / tot) : 0;
+    return `<div class="f-row"><div class="f-meta"><span>${s.label}</span><span class="mono">${c} (${pct}%)</span></div><div class="f-track"><div class="f-fill" style="width:${pct}%"></div></div></div>`;
+  }).join("") + `<div class="f-row"><div class="f-meta"><span>SIM (Dry-Run)</span><span class="mono">${dryApps.length}</span></div></div>`;
+
+  return `<div class="card span-8 orbit-hero">
+    <div class="orbit-head">
+      <div><h2 class="card-title">Orbit Map</h2><div style="font-size:12px;color:var(--text-muted);">${S.dry_run ? "Dry-run: no applications will be sent" : "All systems nominal"}</div></div>
+      <button type="button" id="orbitListToggle" aria-pressed="${orbitListView}" onclick="toggleOrbitView()" style="padding:4px 10px;font-size:12px;">${orbitListView ? "Orbit view" : "List view"}</button>
+    </div>
+    ${orbitListView ? tableHtml : `
+      <div class="orbit-svg-wrap">
+        <svg class="orbit-svg" viewBox="0 0 420 420" role="img" aria-label="Orbital pipeline map showing ${realApps.length} real applications and ${dryApps.length} dry-run simulations">${svgRings}${dotsByRing}</svg>
+      </div>
+      <div class="orbit-tooltip" id="orbitTooltip"><span style="color:var(--text-muted);">Hover or focus any dot to inspect role, fit, and stage telemetry</span><span class="mono" style="color:var(--signal);">LIVE</span></div>
+      <div class="orbit-mobile-list">${mobileList}</div>
+    `}
+    <div class="orbit-legend">${legend}</div>
+  </div>`;
+}
+function setOrbitTip(txt){ const el = $("#orbitTooltip"); if(el) el.firstElementChild.textContent = txt; }
+
 function humanizeDecision(d, withLink = false){
-  if(!d) return "System idle — poll Gmail or send a digest";
+  if(!d) return "All systems nominal — poll Gmail or send a digest";
   const job = S.jobs.find(j => j.id === d.target);
   const jobTxt = job ? `${job.title} at ${job.company}` : (d.target || "role");
   const jobEl = (job && withLink)
@@ -471,10 +696,13 @@ async function refresh(){
   S = st; A = an;
   if($("#appBadge")) $("#appBadge").textContent = S.approvals.length;
   $("#dryText").textContent = S.dry_run ? "Dry-Run ON" : "Live Mode";
+  $("#dryLed").className = `led ${S.dry_run ? "warn" : "ok"}`;
   $("#dryBtn").className = `pill dry-toggle ${S.dry_run ? "warn" : "ok"}`;
-  $("#killBtn").innerHTML = S.killed ? `${svg("power",15)}<span>Resume Orbit</span>` : `${svg("power",15)}<span>Kill Switch</span>`;
-  $("#statusPill").textContent = S.killed ? "Paused" : "Ready";
-  $("#statusPill").className = "pill " + (S.killed ? "warn" : "ok");
+  $("#killBtn").innerHTML = S.killed ? `${svg("power",15)}<span>RESUME ORBIT</span>` : `${svg("power",15)}<span>KILL SWITCH</span>`;
+  $("#statusPill").innerHTML = S.killed
+    ? `<span class="led danger"></span><span>Killed</span>`
+    : `<span class="led ok"></span><span>Ready</span>`;
+  $("#statusPill").className = "pill " + (S.killed ? "danger" : "ok");
   render();
 }
 
@@ -589,19 +817,19 @@ function render(){
     const qualifyingJobs = sortedJobs.filter(j => (j.score?.fit||0) >= thresh);
     const topJobs = (qualifyingJobs.length ? qualifyingJobs : sortedJobs).slice(0,5);
     const topTitle = qualifyingJobs.length ? "Top Matches" : "Best available";
-    const topNote = qualifyingJobs.length ? "" : `<span style="font-size:12px;color:var(--text-muted);margin-left:8px;">0 jobs above your threshold of ${thresh}</span>`;
+    const topNote = qualifyingJobs.length ? `<span class="mono" style="font-size:11px;color:var(--text-muted);margin-left:8px;">FIT THRESHOLD ≥ ${thresh}</span>` : `<span style="font-size:12px;color:var(--text-muted);margin-left:8px;">0 jobs above threshold (${thresh})</span>`;
     v.innerHTML = pageHead(
       "Command Center",
-      "Real-time overview of your job pipeline, active integrations, and daily automation.",
+      S.dry_run ? "Dry-run: no applications will be sent. All telemetry nominal." : "All systems nominal. Real-time orbital pipeline telemetry.",
       `<button id="pollBtn" onclick="pollGmail()">Poll Gmail</button><button id="digestBtn" onclick="runDigest()">Send Digest</button><button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`
     ) + `
       <div class="bento">
         <div class="kpi-row">
-          <button type="button" class="card kpi" onclick="go('approvals')"><span class="kpi-lbl">Approvals</span><span class="kpi-val">${S.approvals.length}</span></button>
-          <button type="button" class="card kpi" onclick="go('jobs')"><span class="kpi-lbl">Tracked Jobs</span><span class="kpi-val">${S.jobs.length}</span></button>
-          <button type="button" class="card kpi" onclick="go('pipeline')"><span class="kpi-lbl">Applications</span><span class="kpi-val">${realApps.length}</span>${dryApps.length ? `<span style="font-size:11px;color:var(--warning);">${dryApps.length} dry-run</span>` : ""}</button>
-          <button type="button" class="card kpi" onclick="go('interviews')"><span class="kpi-lbl">Interviews</span><span class="kpi-val">${S.interviews.length}</span></button>
-          <button type="button" class="card kpi" onclick="go('console')"><span class="kpi-lbl">LLM Cost</span><span class="kpi-val">${fmtCost(S.cost_today)}</span></button>
+          <button type="button" class="card kpi" onclick="go('approvals')"><span class="kpi-lbl">APPROVALS</span><span class="kpi-val">${S.approvals.length}</span></button>
+          <button type="button" class="card kpi" onclick="go('jobs')"><span class="kpi-lbl">TRACKED JOBS</span><span class="kpi-val">${S.jobs.length}</span><span class="mono" style="font-size:11px;color:var(--text-muted);">FIT THRESHOLD ${thresh}</span></button>
+          <button type="button" class="card kpi" onclick="go('pipeline')"><span class="kpi-lbl">APPS TODAY</span><span class="kpi-val">${realApps.length}</span>${dryApps.length ? `<span class="mono" style="font-size:11px;color:var(--warning);">${dryApps.length} SIM</span>` : ""}</button>
+          <button type="button" class="card kpi" onclick="go('interviews')"><span class="kpi-lbl">INTERVIEWS</span><span class="kpi-val">${S.interviews.length}</span></button>
+          <button type="button" class="card kpi" onclick="go('console')"><span class="kpi-lbl">LLM SPEND</span><span class="kpi-val">${fmtCost(S.cost_today)}</span></button>
         </div>
 
         <button type="button" class="card span-4 kpi" onclick="go('pipeline')">
@@ -622,25 +850,22 @@ function render(){
           <p class="log-trunc" style="color:var(--text-muted);margin:8px 0 0;">${humanizeDecision(lastDec)}</p>
         </button>
 
-        <div class="card span-8">
-          <div class="card-title">Pipeline Funnel</div>
-          <div class="funnel-list">
-            ${[["Applied","applied"],["Screening","screening"],["Interview","interview"],["Offer","offer"]].map(([lbl,k])=>{
-              const c = bySt(k); const pct = realApps.length ? Math.round(100*c/tot) : 0;
-              return `<div class="f-row"><div class="f-meta"><span>${lbl}</span><span class="mono">${c} (${pct}%)</span></div><div class="f-track"><div class="f-fill" style="width:${pct}%"></div></div></div>`;
-            }).join("")}
-          </div>
-        </div>
+        ${renderOrbitMap(realApps, dryApps)}
 
         <div class="card span-4">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <h2 class="card-title">Recent Activity</h2>
             <button type="button" onclick="go('console')" style="padding:4px 8px;font-size:12px;">Console →</button>
           </div>
-          ${S.decisions.length ? S.decisions.slice(0,5).map(d=>`<div class="list-row">
-            <div style="min-width:0;flex:1;"><div class="log-trunc" onclick="this.classList.toggle('expanded')" style="font-size:13px;">${humanizeDecision(d, true)}</div></div>
-            <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">${d.count>1?`<span class="pill">${d.count}x</span>`:""}<span class="pill">${d.verdict}</span></div>
-          </div>`).join("") : `<p style="color:var(--text-muted);margin:8px 0 0;">No agent activity yet.</p>`}
+          ${S.decisions.length ? S.decisions.slice(0,6).map(d=>{
+            const lv = logLevel(d);
+            return `<div class="log-row">
+              <span class="log-ts">${logTime(d.at)}</span>
+              <span class="log-lvl ${lv.cls}">${lv.lbl}</span>
+              <div class="log-trunc" onclick="this.classList.toggle('expanded')">${humanizeDecision(d, true)}</div>
+              ${d.count>1?`<span class="pill">${d.count}x</span>`:""}
+            </div>`;
+          }).join("") : `<p style="color:var(--text-muted);margin:8px 0 0;">All systems nominal — no agent activity yet.</p>`}
         </div>
 
         <div class="card span-12">
@@ -745,8 +970,11 @@ function render(){
         </div>
       </div>`;
   } else if(page === "console"){
-    v.innerHTML = pageHead("Agent Console", "Live audit log of every policy decision, webhook, and agent run.", `<button onclick="runDigest()">Run Digest</button>`) +
-      (S.decisions.length ? `<div class="card"><div class="mono">${S.decisions.map(d=>`<div style="padding:6px 0;border-bottom:1px solid var(--border);">[${d.at}] ${d.actor}.${d.action}(${d.target}) => <strong>${d.verdict}</strong> — ${d.reason}</div>`).join("")}</div></div>` : emptyState("terminal","No agent events yet","Every policy check, skip, and webhook event is audited here.","Send Morning Digest","runDigest()"));
+    v.innerHTML = pageHead("Agent Console", "Live telemetry log of every policy decision, webhook, and agent run.", `<button onclick="runDigest()">Run Digest</button>`) +
+      (S.decisions.length ? `<div class="card">${S.decisions.map(d=>{
+        const lv = logLevel(d);
+        return `<div class="log-row"><span class="log-ts">${logTime(d.at)}</span><span class="log-lvl ${lv.cls}">${lv.lbl}</span><div class="log-trunc" onclick="this.classList.toggle('expanded')">${humanizeDecision(d, true)}</div>${d.count>1?`<span class="pill">${d.count}x</span>`:""}</div>`;
+      }).join("")}</div>` : emptyState("terminal","No agent events yet","Every policy check, skip, and webhook event is audited here.","Send Morning Digest","runDigest()"));
   } else if(page === "settings"){
     const ig = S.integrations || {};
     v.innerHTML = pageHead("Settings & Policy", "Facts sheet, integration health, and safety guardrails enforced in Python.", `<button class="primary" onclick="toggleDry()">Toggle Dry-Run (${S.dry_run?'ON':'OFF'})</button>`) +
@@ -832,6 +1060,8 @@ document.addEventListener("keydown", e => {
 
 $("#searchIcon").innerHTML = svg("search", 15);
 buildNav();
+updateClock();
+setInterval(updateClock, 60000);
 applyTheme(localStorage.getItem("orbit-theme") === "light" ? "light" : "dark");
 refresh();
 </script>
