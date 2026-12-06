@@ -272,6 +272,27 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             db.create_application(j.id, "B", "v3", j.source, dry_run=False, status=body.get("status", "applied"))
         return {"ok": True, "id": j.id}
 
+    @app.post("/api/jobs/{job_id}/apply")
+    async def apply_job(job_id: str, request: Request):
+        from ..apply.appliers import run_tier_a_submission
+
+        uid = current_user(request)
+        j = db.get_job(job_id, user_id=uid)
+        if not j:
+            raise HTTPException(404, "job not found")
+        sc = db.get_score(j.id, profile.hash) or score_rules(j, profile)
+        body = await request.json() if await request.body() else {}
+        res = run_tier_a_submission(
+            j,
+            sc,
+            db,
+            policy,
+            facts,
+            use_browser=bool(body.get("use_browser", False)),
+            user_id=uid,
+        )
+        return res.model_dump()
+
     @app.post("/api/jobs/{job_id}/skip")
     async def skip_job(job_id: str, request: Request):
         body = await request.json() if await request.body() else {}

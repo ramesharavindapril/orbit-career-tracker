@@ -117,3 +117,48 @@ class TierBApplier:
         if missing:
             return ApplyResult(ok=False, dry_run=dry_run, status="needs_input", detail="Missing facts-sheet answers", missing_answers=missing, handoff_url=job.url)
         return ApplyResult(ok=True, dry_run=dry_run, status="prepared" if dry_run else "submitted", detail="Tier B gated apply")
+
+
+def select_applier(job: Job) -> Applier:
+    for cls in (GreenhouseApplier, LeverApplier, AshbyApplier, TierBApplier):
+        inst = cls()
+        if inst.can_apply(job):
+            return inst
+    return GreenhouseApplier()
+
+
+def run_tier_a_submission(
+    job: Job,
+    score,
+    store,
+    policy,
+    facts: Facts,
+    use_browser: bool = False,
+    user_id: str = "local",
+    owner_approved: bool = False,
+) -> ApplyResult:
+    """Policy-gated Tier-A submission runner (respects dry-run, kill switch, and fit threshold)."""
+    tier = "B" if any(h in job.url.lower() for h in ("linkedin.com", "naukri.com")) else "A"
+    dec = policy.check_apply(job, score, tier=tier, owner_approved=owner_approved)
+    if dec.verdict in ("deny", "needs_approval"):
+        return ApplyResult(ok=False, dry_run=store.dry_run, status=dec.verdict, detail=dec.reason, handoff_url=job.url)
+
+    is_dry = dec.verdict == "dry_run"
+    applier = select_applier(job)
+    pkg = ApplicationPackage(job_id=job.id, resume_version="base", resume_text="", cover_note="")
+    if isinstance(applier, GreenhouseApplier):
+        res = applier.apply(job, pkg, facts, dry_run=is_dry, use_browser=(use_browser and not is_dry))
+    else:
+        res = applier.apply(job, pkg, facts, dry_run=is_dry)
+
+    if res.ok and not store.has_application(job.id, user_id=user_id):
+        store.create_application(
+            job.id,
+            tier,
+            "base",
+            applier.name,
+            dry_run=is_dry,
+            status="dry_run" if is_dry else "applied",
+            user_id=user_id,
+        )
+    return res
