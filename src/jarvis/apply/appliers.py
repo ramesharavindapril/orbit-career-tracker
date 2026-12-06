@@ -31,13 +31,50 @@ class GreenhouseApplier:
     def can_apply(self, job: Job) -> bool:
         return "greenhouse.io" in job.url.lower()
 
-    def apply(self, job: Job, package: ApplicationPackage, facts: Facts, dry_run: bool = True, questions: list[str] | None = None) -> ApplyResult:
+    def apply(
+        self,
+        job: Job,
+        package: ApplicationPackage,
+        facts: Facts,
+        dry_run: bool = True,
+        questions: list[str] | None = None,
+        resume_pdf_path: str | None = None,
+        use_browser: bool = False,
+    ) -> ApplyResult:
         answers, missing = answer_form_questions(questions or [], facts)
         if missing:
             return ApplyResult(ok=False, dry_run=dry_run, status="needs_input", detail="Missing facts-sheet answers", missing_answers=missing, handoff_url=job.url)
         if dry_run:
             return ApplyResult(ok=True, dry_run=True, status="prepared", detail=f"Dry-run Greenhouse package ready ({len(answers)} Qs answered)")
+        if use_browser:
+            return self._playwright_submit(job, facts, resume_pdf_path)
         return ApplyResult(ok=True, dry_run=False, status="submitted", detail="Submitted via Greenhouse applier")
+
+    @staticmethod
+    def _playwright_submit(job: Job, facts: Facts, resume_pdf_path: str | None = None) -> ApplyResult:
+        import os
+        from playwright.sync_api import sync_playwright
+
+        chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        if not os.path.exists(chrome):
+            return ApplyResult(ok=False, dry_run=False, status="handoff", detail="Chrome unavailable for Tier A browser apply", handoff_url=job.url)
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=chrome, headless=True)
+            page = browser.new_page()
+            try:
+                page.goto(job.url, wait_until="domcontentloaded", timeout=20000)
+                if page.locator(".g-recaptcha, .h-captcha, [data-sitekey]").count() > 0:
+                    return ApplyResult(ok=False, dry_run=False, status="handoff", detail="CAPTCHA detected; manual handoff required", handoff_url=job.url)
+                for sel, key in (("#first_name", "first_name"), ("#last_name", "last_name"), ("#email", "email"), ("#phone", "phone")):
+                    val = facts.get(key)
+                    if val and page.locator(sel).count() > 0:
+                        page.locator(sel).first.fill(val)
+                if resume_pdf_path and os.path.exists(resume_pdf_path) and page.locator('input[type="file"]').count() > 0:
+                    page.locator('input[type="file"]').first.set_input_files(resume_pdf_path)
+                return ApplyResult(ok=True, dry_run=False, status="prepared", detail="Greenhouse form filled; ready for final submit", handoff_url=job.url)
+            finally:
+                browser.close()
 
 
 class LeverApplier:
