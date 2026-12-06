@@ -113,6 +113,11 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
     def home():
         return (WEB_DIR / "dashboard.html").read_text()
 
+    @app.get("/favicon.ico")
+    def favicon():
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#06090F" stroke="#38BDF8" stroke-width="3"/><circle cx="16" cy="16" r="5" fill="#38BDF8"/></svg>'
+        return PlainTextResponse(svg, media_type="image/svg+xml")
+
     @app.get("/api/state")
     def state():
         jobs = [j.model_dump() | {"id": j.id} for j in db.list_jobs()]
