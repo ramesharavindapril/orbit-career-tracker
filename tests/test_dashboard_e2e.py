@@ -24,6 +24,8 @@ def _free_port() -> int:
 def test_dashboard_e2e_navigation_and_kill_switch(tmp_path):
     os.environ["JARVIS_DISABLE_BACKGROUND"] = "1"
     store = Store(str(tmp_path / "e2e.sqlite"))
+    from jarvis.models import Job
+    store.upsert_job(Job(title="Senior SDET", company="Postman", location="Bengaluru", url="https://boards.greenhouse.io/pm/1", source="greenhouse"))
     app = create_app(store=store, settings=Settings.load())
     port = _free_port()
     srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
