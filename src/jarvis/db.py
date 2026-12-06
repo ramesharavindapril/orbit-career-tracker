@@ -36,6 +36,12 @@ CREATE TABLE IF NOT EXISTS llm_calls (id TEXT PRIMARY KEY, run_id TEXT, at TEXT,
   out_tokens INTEGER, cost_usd REAL, prompt_hash TEXT);
 CREATE TABLE IF NOT EXISTS facts_sheet (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email TEXT, display_name TEXT, telegram_chat_id TEXT,
+  telegram_link_code TEXT, created_at TEXT, deleted_at TEXT);
+CREATE TABLE IF NOT EXISTS user_configs (user_id TEXT PRIMARY KEY, policy_json TEXT, facts_json TEXT,
+  preferences_json TEXT, blocklist_json TEXT, daily_cost_cap_usd REAL DEFAULT 2.0, dry_run INTEGER DEFAULT 1, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS user_secrets (user_id TEXT, provider TEXT, encrypted_blob TEXT, scopes TEXT, updated_at TEXT,
+  PRIMARY KEY (user_id, provider));
 """
 
 
@@ -51,10 +57,27 @@ class Store:
         self.conn = sqlite3.connect(path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
+        self._migrate_user_id()
         if self.kv_get("dry_run") is None:
             self.kv_set("dry_run", "1")  # dry-run ON by default
         if self.kv_get("kill_switch") is None:
             self.kv_set("kill_switch", "0")
+
+    def _migrate_user_id(self) -> None:
+        tables = ("jobs", "applications", "decisions_log", "approvals", "threads", "interviews", "llm_calls", "facts_sheet", "policies")
+        for tbl in tables:
+            cols = {r["name"] for r in self.q(f"PRAGMA table_info({tbl})")}
+            if "user_id" not in cols:
+                self.x(f"ALTER TABLE {tbl} ADD COLUMN user_id TEXT NOT NULL DEFAULT 'local'")
+        self.x(
+            "INSERT OR IGNORE INTO users(id, email, display_name, created_at) VALUES('local', 'local@orbit.dev', 'Local User', ?)",
+            (now(),),
+        )
+        self.x(
+            "INSERT OR IGNORE INTO user_configs(user_id, policy_json, facts_json, preferences_json, blocklist_json, daily_cost_cap_usd, dry_run, updated_at) "
+            "VALUES('local', '{}', '{}', '{}', '[]', 2.0, 1, ?)",
+            (now(),),
+        )
 
     # ---- generic
     def q(self, sql: str, args: tuple = ()) -> list[sqlite3.Row]:
@@ -212,6 +235,114 @@ class Store:
         self.x("INSERT INTO llm_calls(id,run_id,at,model,purpose,in_tokens,out_tokens,cost_usd,prompt_hash) VALUES(?,?,?,?,?,?,?,?,?)",
                (uuid.uuid4().hex[:10], run_id, now(), model, purpose, in_t, out_t, cost, prompt_hash))
 
-    def cost_today(self) -> float:
-        r = self.q("SELECT COALESCE(SUM(cost_usd),0) c FROM llm_calls WHERE at LIKE ?", (now()[:10] + "%",))
+    def cost_today(self, user_id: str = "local") -> float:
+        r = self.q("SELECT COALESCE(SUM(cost_usd),0) c FROM llm_calls WHERE at LIKE ? AND user_id=?", (now()[:10] + "%", user_id))
         return float(r[0]["c"])
+
+    # ---- multi-user readiness (default local user stays active)
+    def get_user_config(self, user_id: str = "local") -> dict:
+        r = self.q("SELECT * FROM user_configs WHERE user_id=?", (user_id,))
+        if not r:
+            return {"user_id": user_id, "policy": {}, "facts": {}, "preferences": {}, "blocklist": [], "daily_cost_cap_usd": 2.0, "dry_run": True}
+        row = r[0]
+        return {
+            "user_id": user_id,
+            "policy": json.loads(row["policy_json"] or "{}"),
+            "facts": json.loads(row["facts_json"] or "{}"),
+            "preferences": json.loads(row["preferences_json"] or "{}"),
+            "blocklist": json.loads(row["blocklist_json"] or "[]"),
+            "daily_cost_cap_usd": float(row["daily_cost_cap_usd"] or 2.0),
+            "dry_run": bool(row["dry_run"]),
+        }
+
+    def save_user_config(self, user_id: str = "local", **updates) -> dict:
+        cur = self.get_user_config(user_id)
+        for k in ("policy", "facts", "preferences", "blocklist", "daily_cost_cap_usd", "dry_run"):
+            if k in updates and updates[k] is not None:
+                cur[k] = updates[k]
+        self.x(
+            "INSERT INTO user_configs(user_id,policy_json,facts_json,preferences_json,blocklist_json,daily_cost_cap_usd,dry_run,updated_at) "
+            "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
+            "policy_json=excluded.policy_json, facts_json=excluded.facts_json, preferences_json=excluded.preferences_json, "
+            "blocklist_json=excluded.blocklist_json, daily_cost_cap_usd=excluded.daily_cost_cap_usd, dry_run=excluded.dry_run, updated_at=excluded.updated_at",
+            (user_id, json.dumps(cur["policy"]), json.dumps(cur["facts"]), json.dumps(cur["preferences"]),
+             json.dumps(cur["blocklist"]), float(cur["daily_cost_cap_usd"]), int(bool(cur["dry_run"])), now()),
+        )
+        return cur
+
+    def _secret_key(self) -> bytes:
+        import hashlib, os
+        raw = os.environ.get("JARVIS_SECRET_KEY") or self.kv_get("_local_secret_key")
+        if not raw:
+            raw = uuid.uuid4().hex + uuid.uuid4().hex
+            self.kv_set("_local_secret_key", raw)
+        return hashlib.sha256(raw.encode()).digest()
+
+    def store_encrypted_secret(self, user_id: str, provider: str, payload: dict, scopes: str = "") -> None:
+        import base64, hashlib, hmac
+        key = self._secret_key()
+        pt = json.dumps(payload).encode("utf-8")
+        nonce = uuid.uuid4().bytes
+        stream = b""
+        counter = 0
+        while len(stream) < len(pt):
+            stream += hashlib.sha256(key + nonce + counter.to_bytes(4, "big")).digest()
+            counter += 1
+        ct = bytes(a ^ b for a, b in zip(pt, stream[: len(pt)]))
+        mac = hmac.new(key, nonce + ct, hashlib.sha256).digest()
+        blob = base64.urlsafe_b64encode(nonce + mac + ct).decode("ascii")
+        self.x(
+            "INSERT INTO user_secrets(user_id,provider,encrypted_blob,scopes,updated_at) VALUES(?,?,?,?,?) "
+            "ON CONFLICT(user_id,provider) DO UPDATE SET encrypted_blob=excluded.encrypted_blob, scopes=excluded.scopes, updated_at=excluded.updated_at",
+            (user_id, provider, blob, scopes, now()),
+        )
+
+    def load_encrypted_secret(self, user_id: str, provider: str) -> dict | None:
+        import base64, hashlib, hmac
+        r = self.q("SELECT encrypted_blob FROM user_secrets WHERE user_id=? AND provider=?", (user_id, provider))
+        if not r:
+            return None
+        raw = base64.urlsafe_b64decode(r[0]["encrypted_blob"].encode("ascii"))
+        nonce, mac, ct = raw[:16], raw[16:48], raw[48:]
+        key = self._secret_key()
+        if not hmac.compare_digest(mac, hmac.new(key, nonce + ct, hashlib.sha256).digest()):
+            raise ValueError("secret integrity check failed")
+        stream = b""
+        counter = 0
+        while len(stream) < len(ct):
+            stream += hashlib.sha256(key + nonce + counter.to_bytes(4, "big")).digest()
+            counter += 1
+        pt = bytes(a ^ b for a, b in zip(ct, stream[: len(ct)]))
+        return json.loads(pt.decode("utf-8"))
+
+    def revoke_secret(self, user_id: str, provider: str) -> None:
+        self.x("DELETE FROM user_secrets WHERE user_id=? AND provider=?", (user_id, provider))
+
+    def create_telegram_link_code(self, user_id: str = "local") -> str:
+        code = "ORB-" + uuid.uuid4().hex[:6].upper()
+        self.x("UPDATE users SET telegram_link_code=? WHERE id=?", (code, user_id))
+        return code
+
+    def link_telegram_by_code(self, code: str, chat_id: str) -> str | None:
+        r = self.q("SELECT id FROM users WHERE telegram_link_code=? AND deleted_at IS NULL", (code.strip(),))
+        if not r:
+            return None
+        uid = r[0]["id"]
+        self.x("UPDATE users SET telegram_chat_id=?, telegram_link_code=NULL WHERE id=?", (str(chat_id), uid))
+        return uid
+
+    def export_user_data(self, user_id: str = "local") -> dict:
+        return {
+            "user_id": user_id,
+            "config": self.get_user_config(user_id),
+            "jobs": [dict(r) for r in self.q("SELECT * FROM jobs WHERE user_id=?", (user_id,))],
+            "applications": [dict(r) for r in self.q("SELECT * FROM applications WHERE user_id=?", (user_id,))],
+            "decisions_log": [dict(r) for r in self.q("SELECT * FROM decisions_log WHERE user_id=?", (user_id,))],
+            "interviews": [dict(r) for r in self.q("SELECT * FROM interviews WHERE user_id=?", (user_id,))],
+            "connected_providers": [r["provider"] for r in self.q("SELECT provider FROM user_secrets WHERE user_id=?", (user_id,))],
+        }
+
+    def delete_user_account(self, user_id: str = "local") -> None:
+        for tbl in ("applications", "decisions_log", "approvals", "threads", "interviews", "llm_calls", "user_secrets", "user_configs"):
+            self.x(f"DELETE FROM {tbl} WHERE user_id=?", (user_id,))
+        self.x("UPDATE users SET deleted_at=?, telegram_chat_id=NULL, telegram_link_code=NULL WHERE id=?", (now(), user_id))
