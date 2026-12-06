@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -638,7 +638,7 @@ document.addEventListener("keydown", e => { if((e.metaKey||e.ctrlKey)&&e.key.toL
 
 $("#searchIcon").innerHTML = svg("search", 15);
 buildNav();
-applyTheme(localStorage.getItem("orbit-theme") === "light" ? "light" : "dark");
+applyTheme(localStorage.getItem("orbit-theme") === "dark" ? "dark" : "light");
 refresh();
 </script>
 </body>
