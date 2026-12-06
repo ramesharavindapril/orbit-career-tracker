@@ -98,7 +98,7 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             fetch_ats_sources()
         except Exception:
             pass
-        candidates = [(j, sc) for (j, sc) in db.top_scored(limit=25, min_fit=45) if not db.has_application(j.id)]
+        candidates = db.top_scored(limit=5, min_fit=25, unapplied_only=True)
         shown = send_morning_digest(candidates, notifier, limit=5, store=db)
         return len(shown)
 
