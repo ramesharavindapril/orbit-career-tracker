@@ -124,10 +124,6 @@
   }
   .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
     padding: 12px 24px;
     background: var(--surface);
     backdrop-filter: blur(12px);
@@ -136,6 +132,15 @@
     position: sticky;
     top: 0;
     z-index: 10;
+  }
+  .header-inner {
+    max-width: 1280px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
   }
   .top-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .top-right { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
@@ -200,7 +205,13 @@
   .page-head h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
   .page-head p { margin: 4px 0 0; color: var(--text-muted); font-size: 14px; }
   .page-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+  .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .mini-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; width: 100%; }
+  .mini-chip { background: var(--surface-hover); border: 1px solid var(--border); border-radius: 10px; padding: 8px 6px; text-align: center; }
+  .mini-chip strong { display: block; font-family: "JetBrains Mono", monospace; font-size: 16px; color: var(--text); }
+  .mini-chip span { font-size: 11px; color: var(--text-muted); }
+  .log-trunc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+  .log-trunc.expanded { -webkit-line-clamp: unset; }
   .span-12 { grid-column: span 12; }
   .span-8 { grid-column: span 8; }
   .span-6 { grid-column: span 6; }
@@ -294,20 +305,22 @@
 
 <div class="main">
   <header>
-    <div class="top-left">
-      <span class="pill ok" id="statusPill">Ready</span>
-      <button type="button" class="pill warn dry-toggle" id="dryBtn" title="Dry-run prevents real submissions and external sends">
-        <span id="dryText">Dry-Run ON</span>
-      </button>
-    </div>
-    <div class="top-right">
-      <div class="search-combo">
-        <span id="searchIcon" style="display:inline-flex;color:var(--text-muted);" aria-hidden="true"></span>
-        <input id="cmd" type="search" placeholder="Search or run command…" aria-label="Search or run command" />
-        <button type="button" class="kbd" id="paletteBtn" aria-label="Open command palette">⌘K</button>
+    <div class="header-inner">
+      <div class="top-left">
+        <span class="pill ok" id="statusPill">Ready</span>
+        <button type="button" class="pill warn dry-toggle" id="dryBtn" title="Dry-run prevents real submissions and external sends">
+          <span id="dryText">Dry-Run ON</span>
+        </button>
       </div>
-      <button id="themeBtn" class="icon-btn" type="button" aria-label="Toggle theme" title="Toggle theme"></button>
-      <button class="danger-outline" id="killBtn" type="button"></button>
+      <div class="top-right">
+        <div class="search-combo">
+          <span id="searchIcon" style="display:inline-flex;color:var(--text-muted);" aria-hidden="true"></span>
+          <input id="cmd" type="search" placeholder="Search or run command…" aria-label="Search or run command" />
+          <button type="button" class="kbd" id="paletteBtn" aria-label="Open command palette">⌘K</button>
+        </div>
+        <button id="themeBtn" class="icon-btn" type="button" aria-label="Toggle theme" title="Toggle theme"></button>
+        <button class="danger-outline" id="killBtn" type="button"></button>
+      </div>
     </div>
   </header>
   <main class="content" id="view"></main>
@@ -413,13 +426,32 @@ function relTime(iso){
   return `${Math.floor(sec/86400)}d ago`;
 }
 
-function humanizeDecision(d){
+function fmtCost(c){
+  const n = Number(c || 0);
+  if(n > 0 && n < 0.01) return "<$0.01";
+  return "$" + n.toFixed(2);
+}
+
+function humanizeDecision(d, withLink = false){
   if(!d) return "System idle — poll Gmail or send a digest";
+  const job = S.jobs.find(j => j.id === d.target);
+  const jobTxt = job ? `${job.title} at ${job.company}` : (d.target || "role");
+  const jobEl = (job && withLink)
+    ? `<a href="#" onclick="event.preventDefault();openDrawer('${job.id}')" style="color:var(--accent);text-decoration:underline;">${jobTxt}</a>`
+    : jobTxt;
+  if(d.actor === "mock_interview"){
+    const score = (d.verdict || "").replace("score=", "score ");
+    return `${relTime(d.at)} · Mock interview: ${d.action}, ${score}`;
+  }
+  if(d.action === "apply"){
+    if(d.verdict === "dry_run") return `${relTime(d.at)} · Dry run: would have applied to ${jobEl}`;
+    if(d.verdict === "deny") return `${relTime(d.at)} · Skipped ${jobEl}: ${d.reason}`;
+    return `${relTime(d.at)} · Applied to ${jobEl}`;
+  }
   const map = {
     kill_switch: d.verdict === "activated" ? "Global kill switch activated" : "Orbit resumed",
     dry_run: "Toggled dry-run safety mode",
-    apply: `Evaluated apply (${d.verdict})`,
-    skip: "Recorded job skip preference",
+    skip: `Skipped ${jobEl}`,
     prompt_injection: "Flagged suspicious email content",
     approval: `Approval ${d.verdict}`,
   };
@@ -569,21 +601,26 @@ function render(){
           <button type="button" class="card kpi" onclick="go('jobs')"><span class="kpi-lbl">Tracked Jobs</span><span class="kpi-val">${S.jobs.length}</span></button>
           <button type="button" class="card kpi" onclick="go('pipeline')"><span class="kpi-lbl">Applications</span><span class="kpi-val">${realApps.length}</span>${dryApps.length ? `<span style="font-size:11px;color:var(--warning);">${dryApps.length} dry-run</span>` : ""}</button>
           <button type="button" class="card kpi" onclick="go('interviews')"><span class="kpi-lbl">Interviews</span><span class="kpi-val">${S.interviews.length}</span></button>
-          <button type="button" class="card kpi" onclick="go('console')"><span class="kpi-lbl">LLM Cost</span><span class="kpi-val">$${(S.cost_today||0).toFixed(2)}</span></button>
+          <button type="button" class="card kpi" onclick="go('console')"><span class="kpi-lbl">LLM Cost</span><span class="kpi-val">${fmtCost(S.cost_today)}</span></button>
         </div>
 
-        <div class="card span-4 kpi" onclick="go('pipeline')">
+        <button type="button" class="card span-4 kpi" onclick="go('pipeline')">
           <div class="card-title">Pipeline Summary</div>
-          <p class="mono" style="color:var(--text-muted);margin:8px 0 0;">Applied ${bySt('applied')} · Screening ${bySt('screening')} · Interview ${bySt('interview')} · Offer ${bySt('offer')}</p>
-        </div>
-        <div class="card span-4 kpi" onclick="go('interviews')">
+          <div class="mini-chips">
+            <div class="mini-chip"><strong>${bySt('applied')}</strong><span>Applied</span></div>
+            <div class="mini-chip"><strong>${bySt('screening')}</strong><span>Screening</span></div>
+            <div class="mini-chip"><strong>${bySt('interview')}</strong><span>Interview</span></div>
+            <div class="mini-chip"><strong>${bySt('offer')}</strong><span>Offer</span></div>
+          </div>
+        </button>
+        <button type="button" class="card span-4 kpi" onclick="go('interviews')">
           <div class="card-title">Next Interview</div>
           <p style="color:var(--text-muted);margin:8px 0 0;">${nextIv ? `${nextIv.title} @ ${nextIv.company} (${nextIv.starts_at.slice(0,10)})` : "None scheduled — practice in Mock Studio →"}</p>
-        </div>
-        <div class="card span-4 kpi" onclick="go('console')">
+        </button>
+        <button type="button" class="card span-4 kpi" onclick="go('console')">
           <div class="card-title">Last Agent Action</div>
-          <p style="color:var(--text-muted);margin:8px 0 0;">${humanizeDecision(lastDec)}</p>
-        </div>
+          <p class="log-trunc" style="color:var(--text-muted);margin:8px 0 0;">${humanizeDecision(lastDec)}</p>
+        </button>
 
         <div class="card span-8">
           <div class="card-title">Pipeline Funnel</div>
@@ -601,8 +638,8 @@ function render(){
             <button type="button" onclick="go('console')" style="padding:4px 8px;font-size:12px;">Console →</button>
           </div>
           ${S.decisions.length ? S.decisions.slice(0,5).map(d=>`<div class="list-row">
-            <div><div style="font-size:13px;">${humanizeDecision(d)}</div><div style="font-size:12px;color:var(--text-muted);">${d.reason}</div></div>
-            <div style="display:flex;gap:6px;align-items:center;">${d.count>1?`<span class="pill">${d.count}x</span>`:""}<span class="pill">${d.verdict}</span></div>
+            <div style="min-width:0;flex:1;"><div class="log-trunc" onclick="this.classList.toggle('expanded')" style="font-size:13px;">${humanizeDecision(d, true)}</div></div>
+            <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">${d.count>1?`<span class="pill">${d.count}x</span>`:""}<span class="pill">${d.verdict}</span></div>
           </div>`).join("") : `<p style="color:var(--text-muted);margin:8px 0 0;">No agent activity yet.</p>`}
         </div>
 
