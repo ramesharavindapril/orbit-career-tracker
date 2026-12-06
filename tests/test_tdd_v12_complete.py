@@ -107,3 +107,77 @@ def test_offer_year1_guaranteed_cash_and_confirm_flow(tmp_path):
     r_ms = client.get("/api/market-snapshot")
     assert r_ms.status_code == 200
     assert r_ms.json()["open_positions_today"] >= 312
+
+
+def test_milestone2_sandboxed_docx_guards():
+    import io
+    import zipfile
+    from jarvis.onboarding import extract_text_from_upload
+
+    txt, meta = extract_text_from_upload("resume.docm", b"abc")
+    assert not meta["parseable"]
+    assert "Macro-enabled" in meta["error"]
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("word/vbaProject.bin", b"macro")
+        zf.writestr("word/document.xml", "<w:document/>")
+    txt2, meta2 = extract_text_from_upload("resume.docx", buf.getvalue())
+    assert not meta2["parseable"]
+    assert "macros" in meta2["error"].lower()
+
+
+def test_milestone2_calendar_event_dedupe_reschedule(tmp_path):
+    from jarvis.interviews import detect_and_schedule_interview
+
+    store = Store(str(tmp_path / "cal.sqlite"))
+    r1 = detect_and_schedule_interview("Postman", "Sr SDET", "https://meet.google.com/abc-defg-hij", store, calendar_event_id="gcal_evt_1", starts_at_iso="2026-12-10T10:00:00+00:00")
+    assert not r1["rescheduled"]
+
+    r2 = detect_and_schedule_interview("Postman", "Sr SDET", "https://meet.google.com/xyz-uvwx-123", store, calendar_event_id="gcal_evt_1", starts_at_iso="2026-12-11T11:00:00+00:00")
+    assert r2["rescheduled"]
+    assert r2["id"] == r1["id"]
+    rows = store.q("SELECT * FROM interviews WHERE calendar_event_id='gcal_evt_1'")
+    assert len(rows) == 1
+    assert rows[0]["status"] == "rescheduled"
+
+
+def test_milestone3_job_queue_ssrf_and_envelope_cipher(tmp_path):
+    from jarvis.queue import JobQueue
+    from jarvis.security import EnvelopeCipher, is_allowed_ats_url
+
+    store = Store(str(tmp_path / "queue.sqlite"))
+    q = JobQueue(store)
+    jid = q.enqueue("u1", "tier_a_apply", {"job_id": "j1"}, idempotency_key="idem_1", max_attempts=2)
+    # Duplicate idempotency key returns existing job
+    assert q.enqueue("u1", "tier_a_apply", {"job_id": "j1"}, idempotency_key="idem_1") == jid
+
+    claimed = q.claim_next("w1", lock_seconds=60)
+    assert claimed and claimed["id"] == jid and claimed["attempts"] == 1
+    assert q.fail(jid, "timeout", base_backoff_s=0) == "queued"
+
+    claimed2 = q.claim_next("w1", lock_seconds=60)
+    assert claimed2 and claimed2["attempts"] == 2
+    assert q.fail(jid, "timeout2", base_backoff_s=0) == "dead_letter"
+
+    jid2 = q.enqueue("u1", "ats_poll", {"board": "postman"})
+    assert q.cancel_user_jobs("u1") == 1
+    assert store.q("SELECT status FROM job_queue WHERE id=?", (jid2,))[0]["status"] == "cancelled"
+
+    # SSRF & Egress allowlist
+    assert is_allowed_ats_url("https://boards.greenhouse.io/postman")
+    assert is_allowed_ats_url("https://jobs.lever.co/razorpay")
+    assert not is_allowed_ats_url("http://boards.greenhouse.io/postman")
+    assert not is_allowed_ats_url("https://169.254.169.254/latest/meta-data/")
+    assert not is_allowed_ats_url("https://127.0.0.1:8000/api/state")
+
+    # EnvelopeCipher
+    cipher = EnvelopeCipher(master_key=b"test-master-key")
+    env = cipher.encrypt(b"secret-screenshot-bytes")
+    assert cipher.decrypt(env) == b"secret-screenshot-bytes"
+    env["ciphertext"] = "AAAA"
+    try:
+        cipher.decrypt(env)
+        assert False, "Expected ValueError on tampered ciphertext"
+    except ValueError:
+        pass

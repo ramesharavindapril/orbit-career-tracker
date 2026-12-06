@@ -28,19 +28,36 @@ def detect_and_schedule_interview(
     store: Store,
     job_id: str | None = None,
     thread_id: str | None = None,
+    calendar_event_id: str = "",
+    starts_at_iso: str | None = None,
+    user_id: str = "local",
 ) -> dict:
     m_link = re.search(r"https?://(?:meet\.google\.com|[\w.-]*zoom\.us)/\S+", email_body)
     link = m_link.group(0) if m_link else ""
-    starts = (datetime.now(timezone.utc) + timedelta(days=2)).replace(hour=10, minute=0, second=0, microsecond=0).isoformat()
-    iid = uuid.uuid4().hex[:8]
+    starts = starts_at_iso or (datetime.now(timezone.utc) + timedelta(days=2)).replace(hour=10, minute=0, second=0, microsecond=0).isoformat()
     mode = "video" if link else "onsite/tbd"
     ics = create_ics(title, company, starts, location=link or "Bengaluru")
+
+    if calendar_event_id:
+        existing = store.q(
+            "SELECT id FROM interviews WHERE user_id=? AND calendar_event_id=?",
+            (user_id, calendar_event_id),
+        )
+        if existing:
+            iid = existing[0]["id"]
+            store.x(
+                "UPDATE interviews SET starts_at=?, mode=?, link=?, status='rescheduled', calendar_ref=? WHERE id=?",
+                (starts, mode, link, ics, iid),
+            )
+            return {"id": iid, "company": company, "title": title, "starts_at": starts, "link": link, "rescheduled": True}
+
+    iid = uuid.uuid4().hex[:8]
     store.x(
-        "INSERT INTO interviews(id,job_id,company,title,starts_at,mode,link,status,thread_id,calendar_ref) VALUES(?,?,?,?,?,?,?,?,?,?)",
-        (iid, job_id or "", company, title, starts, mode, link, "scheduled", thread_id or "", ics),
+        "INSERT INTO interviews(id,job_id,company,title,starts_at,mode,link,status,thread_id,calendar_ref,user_id,calendar_event_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        (iid, job_id or "", company, title, starts, mode, link, "scheduled", thread_id or "", ics, user_id, calendar_event_id),
     )
     prep = generate_prep_pack(iid, company, title, store)
-    return {"id": iid, "company": company, "title": title, "starts_at": starts, "link": link, "prep": prep}
+    return {"id": iid, "company": company, "title": title, "starts_at": starts, "link": link, "prep": prep, "rescheduled": False}
 
 
 def generate_prep_pack(interview_id: str, company: str, title: str, store: Store) -> str:

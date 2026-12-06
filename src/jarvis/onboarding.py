@@ -22,13 +22,31 @@ KNOWN_SKILLS = sorted({kw for kws in ROLE_KEYWORDS.values() for kw in kws} | {
 })
 
 
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_DOCX_UNCOMPRESSED = 25 * 1024 * 1024
+MAX_DOCX_ENTRIES = 250
+
+
 def extract_text_from_upload(filename: str, data: bytes) -> tuple[str, dict]:
-    """Extract plain text from .docx, .pdf, .txt, or .md uploads."""
+    """Extract plain text from .docx, .pdf, .txt, or .md uploads with zip-bomb/macro guards."""
+    if len(data or b"") > MAX_UPLOAD_BYTES:
+        return "", {"parseable": False, "format": "unknown", "error": "File exceeds 5 MB limit"}
     lower = (filename or "").lower()
+    if lower.endswith(".docm"):
+        return "", {"parseable": False, "format": "docm", "error": "Macro-enabled documents (.docm) are blocked"}
     if lower.endswith(".docx"):
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as zf:
+                infos = zf.infolist()
+                if len(infos) > MAX_DOCX_ENTRIES:
+                    return "", {"parseable": False, "format": "docx", "error": "DOCX archive has too many entries"}
+                if sum(i.file_size for i in infos) > MAX_DOCX_UNCOMPRESSED:
+                    return "", {"parseable": False, "format": "docx", "error": "DOCX uncompressed size exceeds safety limit (zip-bomb guard)"}
+                if any("vbaproject.bin" in i.filename.lower() for i in infos):
+                    return "", {"parseable": False, "format": "docx", "error": "DOCX contains macros (vbaProject.bin) and was rejected"}
                 xml_bytes = zf.read("word/document.xml")
+            if b"<!DOCTYPE" in xml_bytes or b"<!ENTITY" in xml_bytes:
+                return "", {"parseable": False, "format": "docx", "error": "DOCX XML contains disallowed DTD/ENTITY"}
             root = ET.fromstring(xml_bytes)
             paras: list[str] = []
             for p in root.iter():
