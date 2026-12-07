@@ -10,7 +10,7 @@ services:
       - key: JARVIS_ENABLE_ONBOARDING
         value: "1"
       - key: ORBIT_ALLOWED_EMAILS
-        sync: false
+        value: "sjeyashreekousalya@gmail.com,jeyashrees.ram@gmail.com"
       - key: GEMINI_API_KEY
         sync: false
       - key: JARVIS_SESSION_SECRET

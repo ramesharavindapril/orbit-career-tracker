@@ -234,9 +234,14 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             raise HTTPException(404, "multi-user auth disabled")
         body = await request.json()
         uid = str(body.get("user_id", "")).strip()
-        row = db.q("SELECT id FROM users WHERE id=? AND deleted_at IS NULL", (uid,))
+        row = db.q("SELECT id, email FROM users WHERE id=? AND deleted_at IS NULL", (uid,))
         if not row:
             raise HTTPException(403, "public signup disabled; unknown user")
+        allowed_raw = os.environ.get("ORBIT_ALLOWED_EMAILS", "").strip()
+        if allowed_raw:
+            allowed = {e.strip().lower() for e in allowed_raw.split(",") if e.strip()}
+            if (row[0]["email"] or "").strip().lower() not in allowed:
+                raise HTTPException(403, "Beta access is invite-only")
         from fastapi.responses import JSONResponse
 
         resp = JSONResponse({"ok": True, "user_id": uid})
