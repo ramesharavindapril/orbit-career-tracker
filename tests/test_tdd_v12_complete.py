@@ -201,3 +201,21 @@ def test_invite_only_allowlist_and_health(tmp_path, monkeypatch):
     r_ok = client.post("/api/auth/magic-link", json={"email": "friend@orbitnet.in"})
     assert r_ok.status_code == 200
     assert "/api/auth/magic-link/verify?token=" in r_ok.json()["verify_url"]
+
+
+def test_google_sso_and_telegram_deep_link(tmp_path, monkeypatch):
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-cid.apps.googleusercontent.com")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "test-secret")
+    store = Store(str(tmp_path / "sso.sqlite"))
+    app = create_app(store=store, settings=Settings.load())
+    client = TestClient(app)
+
+    r_sso = client.get("/api/oauth/google/start")
+    assert r_sso.status_code == 200
+    assert r_sso.json()["configured"] is True
+    assert "accounts.google.com/o/oauth2/v2/auth" in r_sso.json()["auth_url"]
+    assert "gmail.readonly" in r_sso.json()["auth_url"]
+
+    r_tg = client.post("/api/telegram/link-code")
+    assert r_tg.status_code == 200
+    assert r_tg.json()["deep_link"].startswith("https://t.me/RamAravBot?start=")
