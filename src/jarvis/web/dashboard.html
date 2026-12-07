@@ -2,9 +2,15 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#111216" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Orbit" />
 <title>Orbit — Career Mission Control</title>
+<link rel="manifest" href="/manifest.webmanifest" />
 <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/assets/orbit-icon.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
@@ -441,17 +447,28 @@
   body.onboarding-lock .content { max-width: 900px; padding-top: 40px; }
   @media (max-width: 640px) {
     aside { display: none; }
-    body { padding-bottom: 64px; }
+    body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+    header { margin: 8px 10px 0 10px; padding: 10px 12px; top: 8px; }
+    .content { padding: 12px 10px 24px; }
+    .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .kpi-val { font-size: 20px; }
     .mobile-nav {
-      display: grid; grid-template-columns: repeat(4, 1fr);
-      position: fixed; bottom: 0; left: 0; right: 0; height: 60px; z-index: 35;
-      background: var(--surface-opaque); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      position: fixed; bottom: 0; left: 0; right: 0;
+      height: calc(58px + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
+      z-index: 35;
+      background: rgba(15, 16, 20, 0.94);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      border-top: 1px solid var(--border);
     }
     .mobile-nav button {
       background: transparent; border: 0; border-radius: 0; color: var(--text-muted);
-      font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 500; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px; min-height: 44px; padding: 4px;
     }
-    .mobile-nav button.active { color: var(--signal); font-weight: 700; }
+    .mobile-nav button.active { color: var(--accent); font-weight: 700; }
   }
 </style>
 </head>
@@ -505,9 +522,10 @@
 </div>
 
 <nav class="mobile-nav" id="mobileNav" aria-label="Mobile navigation">
+  <button type="button" data-mp="home" class="active" onclick="go('home')">Home</button>
   <button type="button" data-mp="jobs" onclick="go('jobs')">Jobs</button>
   <button type="button" data-mp="approvals" onclick="go('approvals')">Approvals</button>
-  <button type="button" data-mp="inbox" onclick="go('inbox')">Inbox</button>
+  <button type="button" data-mp="mock" onclick="go('mock')">Mock</button>
   <button type="button" data-mp="settings" onclick="go('settings')">More</button>
 </nav>
 
@@ -879,6 +897,7 @@ async function refresh(){
 function go(p){
   page = p;
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.p === p));
+  document.querySelectorAll("#mobileNav button").forEach(b => b.classList.toggle("active", b.dataset.mp === p));
   render();
 }
 
@@ -1784,6 +1803,7 @@ updateClock();
 setInterval(updateClock, 60000);
 applyTheme(localStorage.getItem("orbit-theme") === "light" ? "light" : "dark");
 refresh();
+if("serviceWorker" in navigator){ navigator.serviceWorker.register("/sw.js").catch(()=>{}); }
 </script>
 </body>
 </html>

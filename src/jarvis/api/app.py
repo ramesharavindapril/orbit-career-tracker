@@ -241,6 +241,14 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
     def favicon():
         return PlainTextResponse((WEB_DIR / "orbit-icon.svg").read_text(), media_type="image/svg+xml")
 
+    @app.get("/manifest.webmanifest")
+    def webmanifest():
+        return PlainTextResponse((WEB_DIR / "manifest.webmanifest").read_text(), media_type="application/manifest+json")
+
+    @app.get("/sw.js")
+    def service_worker():
+        return PlainTextResponse((WEB_DIR / "sw.js").read_text(), media_type="application/javascript")
+
     @app.get("/assets/orbit-icon.svg")
     def orbit_icon():
         return PlainTextResponse((WEB_DIR / "orbit-icon.svg").read_text(), media_type="image/svg+xml")
