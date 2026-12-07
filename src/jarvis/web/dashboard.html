@@ -1509,7 +1509,7 @@ function renderOnboarding(){
   } else if(OB.step === 1){
     body = `<div class="card" style="display:grid;gap:12px;max-width:680px;">
       <h2 class="card-title">Upload Resume (PDF, DOCX, or Text)</h2>
-      <input id="obRoles" value="Senior SDET" placeholder="Target roles (comma-separated)" aria-label="Target roles" />
+      <input id="obRoles" value="" placeholder="Target roles (e.g., Product Manager, Senior SDET, Data Analyst)" aria-label="Target roles" />
       <input id="obFile" type="file" accept=".pdf,.docx,.txt,.md" aria-label="Upload resume file" />
       <textarea id="obResumeText" rows="6" placeholder="Or paste resume text here…" aria-label="Paste resume text"></textarea>
       <div><button type="button" class="primary" id="obUploadBtn" onclick="obUpload()">Parse &amp; Check Readiness →</button></div>
@@ -1540,8 +1540,8 @@ function renderOnboarding(){
   } else if(OB.step === 3){
     body = `<div class="card" style="display:grid;gap:12px;max-width:640px;">
       <h2 class="card-title">Preferences &amp; Safety Guardrails</h2>
-      <input id="obPrefRoles" value="Senior SDET, Staff QA" placeholder="Target roles" aria-label="Preferred roles" />
-      <input id="obPrefLocs" value="Bengaluru, Remote" placeholder="Locations" aria-label="Preferred locations" />
+      <input id="obPrefRoles" value="" placeholder="Target roles (comma-separated, e.g., Senior SDET, Staff QA)" aria-label="Preferred roles" />
+      <input id="obPrefLocs" value="" placeholder="Preferred locations (e.g., Bengaluru, Remote)" aria-label="Preferred locations" />
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <input id="obNotice" type="number" value="30" placeholder="Notice days" aria-label="Notice period days" style="width:140px;" />
         <input id="obSalary" placeholder="Min CTC (optional)" aria-label="Minimum salary" style="flex:1;" />
