@@ -620,7 +620,62 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
     @app.post("/api/telegram/link-code")
     def telegram_link_code(request: Request):
         uid = current_user(request)
-        return {"ok": True, "code": db.create_telegram_link_code(uid)}
+        code = db.create_telegram_link_code(uid)
+        bot = os.environ.get("TELEGRAM_BOT_USERNAME", "RamAravBot").lstrip("@")
+        return {"ok": True, "code": code, "deep_link": f"https://t.me/{bot}?start={code}"}
+
+    @app.get("/api/oauth/google/start")
+    def google_oauth_start(request: Request):
+        from urllib.parse import urlencode
+
+        uid = current_user(request)
+        cid = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+        csec = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+        if not cid or not csec:
+            return {"ok": False, "configured": False, "detail": "Google OAuth is not configured yet on the server (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)."}
+        base = str(request.base_url).rstrip("/")
+        redirect_uri = os.environ.get("GOOGLE_REDIRECT_URI", f"{base}/api/oauth/google/callback")
+        params = urlencode(
+            {
+                "client_id": cid,
+                "redirect_uri": redirect_uri,
+                "response_type": "code",
+                "scope": "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.events",
+                "access_type": "offline",
+                "prompt": "consent",
+                "state": db.sign_session(uid),
+            }
+        )
+        return {"ok": True, "configured": True, "auth_url": f"https://accounts.google.com/o/oauth2/v2/auth?{params}"}
+
+    @app.get("/api/oauth/google/callback", response_class=HTMLResponse)
+    def google_oauth_callback(request: Request, code: str = "", state: str = ""):
+        import json as _json
+        import urllib.parse
+        import urllib.request
+
+        uid = db.verify_session(state)
+        if not uid or not code:
+            raise HTTPException(400, "Invalid OAuth state or missing code")
+        cid = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+        csec = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+        base = str(request.base_url).rstrip("/")
+        redirect_uri = os.environ.get("GOOGLE_REDIRECT_URI", f"{base}/api/oauth/google/callback")
+        data = urllib.parse.urlencode(
+            {
+                "code": code,
+                "client_id": cid,
+                "client_secret": csec,
+                "redirect_uri": redirect_uri,
+                "grant_type": "authorization_code",
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request("https://oauth2.googleapis.com/token", data=data, method="POST")
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            tok = _json.loads(resp.read().decode("utf-8"))
+        db.save_secret(uid, "gmail", _json.dumps(tok), scopes="gmail.readonly,calendar.events")
+        db.log_decision("owner", "connect_google_oauth", uid, "allow", "Connected Gmail & Calendar via Google OAuth2", user_id=uid)
+        return "<script>window.opener && window.opener.postMessage('orbit_gmail_connected','*'); window.location='/?connected=gmail';</script><p>Gmail connected! You can close this tab and return to Orbit.</p>"
 
     @app.post("/api/connections/email")
     async def connect_email_api(request: Request):

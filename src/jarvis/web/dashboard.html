@@ -1305,19 +1305,19 @@ function render(){
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;">
             <div class="card" style="display:grid;gap:8px;background:var(--surface-2);">
-              <strong style="font-size:13px;">Connect Mail Account (Gmail / IMAP)</strong>
-              <input id="connEmail" type="email" placeholder="your.email@gmail.com" aria-label="Mail address" />
-              <input id="connToken" type="password" placeholder="Google App Password or OAuth token" aria-label="Mail token or App Password" />
+              <strong style="font-size:13px;">Google Account (Gmail &amp; Calendar SSO)</strong>
+              <p style="margin:0;color:var(--text-muted);font-size:12px;">Sign in with Google in a new tab (read-only Gmail + Calendar). Orbit never asks for your Google password.</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="primary" onclick="connectEmailAccount()">Connect Mail</button>
+                <button type="button" class="primary" onclick="connectGoogleSSO()">Continue with Google ↗</button>
                 <button type="button" onclick="obRevoke('gmail')">Disconnect</button>
               </div>
+              <div id="googleSsoStatus" class="mono" style="font-size:11px;color:var(--text-muted);"></div>
             </div>
             <div class="card" style="display:grid;gap:8px;background:var(--surface-2);">
-              <strong style="font-size:13px;">Link Aura Telegram Bot (@RamAravBot)</strong>
-              <p style="margin:0;color:var(--text-muted);font-size:12px;">Generate a one-time link code and send <span class="mono">/link CODE</span> to @RamAravBot.</p>
+              <strong style="font-size:13px;">Aura Telegram Bot (@RamAravBot)</strong>
+              <p style="margin:0;color:var(--text-muted);font-size:12px;">Opens Telegram in a new tab — tap <strong>Start</strong> to link your account in 1 click.</p>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <button type="button" class="primary" onclick="genTgLinkCode()">Generate Link Code</button>
+                <button type="button" class="primary" onclick="connectTelegramDeepLink()">Open Telegram (@RamAravBot) ↗</button>
                 <span id="tgLinkOut" class="mono" style="font-size:12px;color:var(--signal);"></span>
               </div>
               <div style="display:flex;gap:8px;margin-top:4px;">
@@ -1445,18 +1445,21 @@ async function obSavePrefs(){
   toast("Preferences saved");
   render();
 }
-async function connectEmailAccount(){
-  const email = ($("#connEmail")?.value || "").trim();
-  const token = ($("#connToken")?.value || "").trim();
-  if(!email || !token) return toast("Enter both email and App Password / token");
-  const r = await fetch("/api/connections/email", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({email, token, provider:"gmail"})});
-  if(r.ok){ toast(`Connected ${email}`); refresh(); }
-  else { toast("Failed to connect mail"); }
+async function connectGoogleSSO(){
+  const r = await fetch("/api/oauth/google/start").then(x=>x.json());
+  if(r.ok && r.auth_url){
+    window.open(r.auth_url, "_blank", "noopener");
+    toast("Approve read-only access in the Google tab");
+  } else {
+    if($("#googleSsoStatus")) $("#googleSsoStatus").textContent = r.detail || "Google OAuth not configured yet";
+    toast(r.detail || "Google OAuth not configured yet");
+  }
 }
-async function genTgLinkCode(){
+async function connectTelegramDeepLink(){
   const r = await fetch("/api/telegram/link-code", {method:"POST"}).then(x=>x.json());
+  if(r.deep_link) window.open(r.deep_link, "_blank", "noopener");
   if($("#tgLinkOut")) $("#tgLinkOut").textContent = `/link ${r.code}`;
-  toast(`Send /link ${r.code} to @RamAravBot`);
+  toast("Opened @RamAravBot — tap Start in Telegram");
 }
 async function logoutOrbit(){
   await fetch("/api/auth/logout", {method:"POST"});
@@ -1565,21 +1568,20 @@ function renderOnboarding(){
     const c = OB.connections || {};
     body = `<div class="bento">
       <div class="card span-6" style="display:grid;gap:10px;">
-        <h2 class="card-title">Gmail &amp; Calendar (Optional)</h2>
-        <p style="color:var(--text-muted);font-size:13px;">${c.gmail?.description || "Read recruiter emails & schedule interviews; revoke anytime."}</p>
+        <h2 class="card-title">Gmail &amp; Calendar (Google SSO)</h2>
+        <p style="color:var(--text-muted);font-size:13px;">${c.gmail?.description || "Read recruiter emails & schedule interviews via official Google OAuth; no passwords stored."}</p>
         <div class="chips"><span class="pill">gmail.readonly</span><span class="pill">calendar.events</span></div>
-        <input id="connEmail" type="email" placeholder="your.email@gmail.com" />
-        <input id="connToken" type="password" placeholder="Google App Password or OAuth token" />
-        <div style="display:flex;gap:8px;">
-          <button type="button" class="primary" onclick="connectEmailAccount()">Connect Mail</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="primary" onclick="connectGoogleSSO()">Continue with Google ↗</button>
           <button type="button" onclick="obRevoke('gmail')">Revoke</button>
         </div>
+        <div id="googleSsoStatus" class="mono" style="font-size:11px;color:var(--text-muted);"></div>
       </div>
       <div class="card span-6" style="display:grid;gap:10px;">
-        <h2 class="card-title">Telegram Bot (Optional)</h2>
-        <p style="color:var(--text-muted);font-size:13px;">${c.telegram?.description || "One-tap job digest approvals via @RamAravBot; revoke anytime."}</p>
+        <h2 class="card-title">Telegram Bot (1-Click Link)</h2>
+        <p style="color:var(--text-muted);font-size:13px;">${c.telegram?.description || "Opens @RamAravBot in a new tab — tap Start for one-tap digest approvals."}</p>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <button type="button" onclick="genTgLinkCode()">Generate Link Code</button>
+          <button type="button" class="primary" onclick="connectTelegramDeepLink()">Open Telegram (@RamAravBot) ↗</button>
           <span id="tgLinkOut" class="mono" style="font-size:12px;color:var(--signal);"></span>
         </div>
         <div style="display:flex;gap:8px;">
