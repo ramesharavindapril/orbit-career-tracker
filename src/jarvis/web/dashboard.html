@@ -1494,6 +1494,17 @@ async function confirmOffer(oid){
   await fetch(`/api/offers/${encodeURIComponent(oid)}/confirm`, {method:"POST"});
   toast("Offer snapshot confirmed"); refresh();
 }
+function addSuggestedRole(role){
+  const inp = $("#obPrefRoles");
+  if(!inp) return;
+  const cur = inp.value.split(",").map(x=>x.trim()).filter(Boolean);
+  if(!cur.includes(role)) cur.push(role);
+  inp.value = cur.join(", ");
+}
+function useAllSuggestedRoles(roles){
+  const inp = $("#obPrefRoles");
+  if(inp) inp.value = (roles || []).join(", ");
+}
 async function loadMarketSnapshot(){
   try { OB.market = await fetch("/api/market-snapshot").then(r=>r.json()); } catch {}
   OB.step = 6; render();
@@ -1541,17 +1552,39 @@ function renderOnboarding(){
       </div>
     </div>`;
   } else if(OB.step === 3){
-    body = `<div class="card" style="display:grid;gap:12px;max-width:640px;">
+    const sugg = (OB.extracted?.suggested_roles && OB.extracted.suggested_roles.length)
+      ? OB.extracted.suggested_roles.slice(0,5)
+      : ["Senior SDET", "Staff Quality Engineer", "Lead QA Automation Engineer", "Senior Backend Engineer", "Platform Engineer"];
+    body = `<div class="card" style="display:grid;gap:12px;max-width:680px;">
       <h2 class="card-title">Preferences &amp; Safety Guardrails</h2>
-      <input id="obPrefRoles" value="" placeholder="Target roles (comma-separated, e.g., Senior SDET, Staff QA)" aria-label="Preferred roles" />
-      <input id="obPrefLocs" value="" placeholder="Preferred locations (e.g., Bengaluru, Remote)" aria-label="Preferred locations" />
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <input id="obNotice" type="number" value="30" placeholder="Notice days" aria-label="Notice period days" style="width:140px;" />
-        <input id="obSalary" placeholder="Min CTC (optional)" aria-label="Minimum salary" style="flex:1;" />
-        <input id="obCap" type="number" value="10" placeholder="Daily cap" aria-label="Daily application cap" style="width:120px;" />
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--text-muted);">Target roles (comma-separated)
+        <input id="obPrefRoles" value="" placeholder="e.g., ${sugg.slice(0,2).join(", ")}" aria-label="Preferred roles" />
+      </label>
+      <div style="display:grid;gap:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:11px;color:var(--text-muted);">Suggested roles from your resume (1-click add):</span>
+          <button type="button" style="padding:3px 8px;font-size:11px;" onclick='useAllSuggestedRoles(${JSON.stringify(sugg)})'>Use All 5</button>
+        </div>
+        <div class="chips">${sugg.map(r=>`<button type="button" class="pill" onclick="addSuggestedRole('${r.replace(/'/g,"\\'")}')">+ ${r}</button>`).join("")}</div>
       </div>
-      <input id="obBlock" placeholder="Company blocklist (comma-separated)" aria-label="Company blocklist" />
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input id="obDry" type="checkbox" checked /> Dry-Run ON by default (recommended)</label>
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--text-muted);">Preferred locations
+        <input id="obPrefLocs" value="" placeholder="e.g., Bengaluru, Hyderabad, Remote" aria-label="Preferred locations" />
+      </label>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+        <label style="display:grid;gap:4px;font-size:12px;color:var(--text-muted);">Notice Period (days)
+          <input id="obNotice" type="number" value="30" placeholder="30" aria-label="Notice period days" />
+        </label>
+        <label style="display:grid;gap:4px;font-size:12px;color:var(--text-muted);">Min CTC (LPA, optional)
+          <input id="obSalary" placeholder="e.g., 24 LPA" aria-label="Minimum salary" />
+        </label>
+        <label style="display:grid;gap:4px;font-size:12px;color:var(--text-muted);">Daily Apply Cap (max/day)
+          <input id="obCap" type="number" value="10" placeholder="10" aria-label="Daily application cap" />
+        </label>
+      </div>
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--text-muted);">Company blocklist (optional)
+        <input id="obBlock" placeholder="Companies to never apply to (comma-separated)" aria-label="Company blocklist" />
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input id="obDry" type="checkbox" checked /> Dry-Run ON by default (recommended — simulates without submitting)</label>
       <div><button type="button" class="primary" id="obPrefsBtn" onclick="obSavePrefs()">Save &amp; See First Matches →</button></div>
     </div>`;
   } else if(OB.step === 4){

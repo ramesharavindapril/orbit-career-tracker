@@ -120,6 +120,22 @@ def parse_resume_to_profile(text: str) -> dict:
         if re.search(r"\b(certified|certification|aws certified|istqb|ckad|cka)\b", ln, re.I):
             certifications.append(ln)
 
+    unique_titles = list(dict.fromkeys(titles))[:6]
+    unique_skills = sorted(set(skills))
+    sk_set = set(unique_skills)
+
+    suggested: list[str] = list(unique_titles)
+    if sk_set & {"playwright", "selenium", "cypress", "pytest", "k6", "rest assured", "appium"}:
+        suggested.extend(["Senior SDET", "Staff Quality Engineer", "Lead QA Automation Engineer", "Test Automation Architect", "Quality Engineering Manager"])
+    elif sk_set & {"react", "typescript", "javascript"} and not (sk_set & {"kubernetes", "docker", "terraform"}):
+        suggested.extend(["Senior Frontend Engineer", "Full-Stack Engineer", "UI Platform Engineer", "Staff Frontend Engineer", "Design Systems Engineer"])
+    elif sk_set & {"python", "java", "go", "fastapi", "postgresql", "aws", "kubernetes", "docker"}:
+        suggested.extend(["Senior Backend Engineer", "Staff Software Engineer", "Platform / Cloud Engineer", "Distributed Systems Engineer", "Tech Lead"])
+    else:
+        suggested.extend(["Software Engineer", "Senior Software Engineer", "Product Engineer", "QA Automation Engineer", "Technical Lead"])
+
+    suggested_roles = list(dict.fromkeys(r.strip() for r in suggested if r.strip()))[:5]
+
     return {
         "contact": {
             "email": email_m.group(0) if email_m else "",
@@ -127,9 +143,10 @@ def parse_resume_to_profile(text: str) -> dict:
             "linkedin": linkedin_m.group(0) if linkedin_m else "",
             "github": github_m.group(0) if github_m else "",
         },
-        "titles": list(dict.fromkeys(titles))[:6],
+        "titles": unique_titles,
+        "suggested_roles": suggested_roles,
         "companies": companies[:8],
-        "skills": sorted(set(skills)),
+        "skills": unique_skills,
         "education": list(dict.fromkeys(education))[:4],
         "certifications": list(dict.fromkeys(certifications))[:6],
     }
