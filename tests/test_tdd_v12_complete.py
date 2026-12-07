@@ -219,3 +219,21 @@ def test_google_sso_and_telegram_deep_link(tmp_path, monkeypatch):
     r_tg = client.post("/api/telegram/link-code")
     assert r_tg.status_code == 200
     assert r_tg.json()["deep_link"].startswith("https://t.me/RamAravBot?start=")
+
+
+def test_multi_portal_gmail_alerts_parser():
+    from jarvis.sources.gmail_alerts import parse_alert_email
+
+    html = """
+    <div><a href="https://in.indeed.com/viewjob?jk=123">Senior SDET</a> | Postman | Bengaluru</div>
+    <div><a href="https://www.glassdoor.co.in/job-listing/staff-qa-123">Staff QA</a> | Stripe | Remote</div>
+    <div><a href="https://www.foundit.in/job/lead-sdet-456">Lead SDET</a> | Razorpay | Bengaluru</div>
+    <div><a href="https://wellfound.com/jobs/789-qa-lead">QA Lead</a> | Linear | Remote</div>
+    <div><a href="https://cutshort.io/job/sdet-101">SDET-3</a> | CRED | Bengaluru</div>
+    <div><a href="https://www.hirist.tech/j/automation-202">Automation Architect</a> | Groww | Bengaluru</div>
+    <div><a href="https://www.naukri.com/unsubscribe">Unsubscribe</a></div>
+    """
+    jobs = parse_alert_email("alerts@indeed.com", "New jobs", html)
+    sources = {j.source for j in jobs}
+    assert {"indeed_alert", "glassdoor_alert", "foundit_alert", "wellfound_alert", "cutshort_alert", "hirist_alert"} <= sources
+    assert all("unsubscribe" not in j.title.lower() for j in jobs)
