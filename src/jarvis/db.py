@@ -12,8 +12,9 @@ from zoneinfo import ZoneInfo
 from .models import Job, Score
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, title TEXT, company TEXT, location TEXT, url TEXT, source TEXT,
-  description TEXT, salary_text TEXT, posted_at TEXT, remote_mode TEXT, sources TEXT, urls TEXT, first_seen TEXT);
+CREATE TABLE IF NOT EXISTS jobs (id TEXT, title TEXT, company TEXT, location TEXT, url TEXT, source TEXT,
+  description TEXT, salary_text TEXT, posted_at TEXT, remote_mode TEXT, sources TEXT, urls TEXT, first_seen TEXT,
+  user_id TEXT NOT NULL DEFAULT 'local', PRIMARY KEY (id, user_id));
 CREATE TABLE IF NOT EXISTS job_sources (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT, source TEXT, raw TEXT, fetched_at TEXT);
 CREATE TABLE IF NOT EXISTS scores (job_id TEXT, profile_hash TEXT, fit INTEGER, reason TEXT, matched TEXT, missing TEXT, method TEXT,
   created_at TEXT, PRIMARY KEY (job_id, profile_hash));
@@ -123,6 +124,18 @@ class Store:
                     "COMMIT;"
                 )
         self.x("CREATE UNIQUE INDEX IF NOT EXISTS ux_applications_real_job ON applications(user_id, job_id) WHERE dry_run = 0")
+        # Ensure jobs table uses composite PRIMARY KEY (id, user_id) for multi-user isolation
+        job_pk_cols = [r["name"] for r in self.q("PRAGMA table_info(jobs)") if r["pk"] > 0]
+        if job_pk_cols == ["id"]:
+            with self._lock:
+                self.conn.executescript(
+                    "BEGIN;"
+                    "CREATE TABLE jobs_new (id TEXT, title TEXT, company TEXT, location TEXT, url TEXT, source TEXT, description TEXT, salary_text TEXT, posted_at TEXT, remote_mode TEXT, sources TEXT, urls TEXT, first_seen TEXT, user_id TEXT NOT NULL DEFAULT 'local', PRIMARY KEY (id, user_id));"
+                    "INSERT OR IGNORE INTO jobs_new(id,title,company,location,url,source,description,salary_text,posted_at,remote_mode,sources,urls,first_seen,user_id) SELECT id,title,company,location,url,source,description,salary_text,posted_at,remote_mode,sources,urls,first_seen,COALESCE(user_id,'local') FROM jobs;"
+                    "DROP TABLE jobs;"
+                    "ALTER TABLE jobs_new RENAME TO jobs;"
+                    "COMMIT;"
+                )
         of_cols = {r["name"] for r in self.q("PRAGMA table_info(offers)")}
         if "confirmed" not in of_cols:
             self.x("ALTER TABLE offers ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0")
@@ -161,7 +174,7 @@ class Store:
     def upsert_job(self, j: Job, user_id: str = "local") -> None:
         self.x(
             "INSERT INTO jobs(id,title,company,location,url,source,description,salary_text,posted_at,remote_mode,sources,urls,first_seen,user_id)"
-            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET description=excluded.description,"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id, user_id) DO UPDATE SET description=excluded.description,"
             " sources=excluded.sources, urls=excluded.urls, salary_text=COALESCE(excluded.salary_text, jobs.salary_text)",
             (j.id, j.title, j.company, j.location, j.url, j.source, j.description, j.salary_text,
              j.posted_at.isoformat() if j.posted_at else None, j.remote_mode, json.dumps(j.sources), json.dumps(j.urls), now(), user_id),

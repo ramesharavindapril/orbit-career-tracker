@@ -88,14 +88,25 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             uids.add("local")
         return sum(poll_gmail_cycle(u) for u in uids)
 
-    def fetch_ats_sources() -> int:
+    def fetch_ats_sources(user_id: str = "local") -> int:
         import yaml
 
         boards_file = ROOT / "config" / "boards.yaml"
         if not boards_file.exists():
             return 0
         cfg = yaml.safe_load(boards_file.read_text()) or {}
-        q = SearchQuery()
+        ucfg = db.get_user_config(user_id)
+        prefs = ucfg.get("preferences") or {}
+        roles = [str(r).strip() for r in (prefs.get("target_roles") or []) if str(r).strip()]
+        locs = [str(l).strip().lower() for l in (prefs.get("locations") or []) if str(l).strip()]
+        # Build broad keywords from user's target roles (or empty for all India/Remote roles if multi-user onboarding)
+        if roles:
+            kws = list({tok.lower() for r in roles for tok in r.replace("/", " ").split() if len(tok) > 2} | {r.lower() for r in roles})
+        elif user_id != "local":
+            kws = []
+        else:
+            kws = SearchQuery().keywords
+        q = SearchQuery(keywords=kws, locations=locs or ["bengaluru", "bangalore", "remote", "india"], remote_ok=True)
         fetched: list[Job] = []
         for src in (
             GreenhouseSource(cfg.get("greenhouse", [])),
@@ -108,7 +119,7 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
                 pass
         merged = dedupe(fetched)
         for j in merged:
-            db.upsert_job(j)
+            db.upsert_job(j, user_id=user_id)
             score_job(j, profile, db, llm=llm)
         return len(merged)
 
@@ -398,13 +409,17 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
     @app.post("/api/gmail/poll")
     def trigger_gmail_poll(request: Request):
         uid = current_user(request)
-        processed = poll_gmail_cycle(user_id=uid)
-        return {"ok": True, "processed": processed}
+        try:
+            processed = poll_gmail_cycle(user_id=uid)
+            return {"ok": True, "processed": processed}
+        except Exception as exc:
+            db.log_decision("gmail", "poll", uid, "error", str(exc)[:200], user_id=uid)
+            return {"ok": False, "processed": 0, "detail": f"Gmail poll error: {exc}"}
 
     @app.post("/api/jobs/fetch")
     def trigger_job_fetch(request: Request):
         uid = current_user(request)
-        fetched = fetch_ats_sources()
+        fetched = fetch_ats_sources(user_id=uid)
         for j in db.list_jobs(user_id=uid):
             db.save_score(score_rules(j, profile))
         return {"ok": True, "fetched": fetched}

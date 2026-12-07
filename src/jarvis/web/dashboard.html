@@ -1029,9 +1029,15 @@ async function fetchJobs(){
 }
 async function pollGmail(){
   const btn = $("#pollBtn"); if(btn){ btn.disabled = true; btn.textContent = "Polling…"; }
-  const r = await fetch("/api/gmail/poll", {method:"POST"}).then(x=>x.json());
+  const res = await fetch("/api/gmail/poll", {method:"POST"});
+  const r = await res.json().catch(()=>({ok:false, detail:`HTTP ${res.status}`}));
   if(btn){ btn.disabled = false; btn.textContent = "Poll Gmail"; }
-  toast(`Gmail polled: ${r.processed} new item(s)`); refresh();
+  if(!res.ok || r.ok === false){
+    toast(r.detail || "Gmail poll failed");
+  } else {
+    toast(`Gmail polled: ${r.processed ?? 0} new item(s)`);
+  }
+  refresh();
 }
 async function runDigest(){
   const btn = $("#digestBtn"); if(btn){ btn.disabled = true; btn.textContent = "Sending…"; }
