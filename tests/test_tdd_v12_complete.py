@@ -301,3 +301,19 @@ def test_google_auth_login_url(tmp_path, monkeypatch):
     url = r.json()["auth_url"]
     assert "state=login%3A" in url
     assert "openid" in url and "gmail.readonly" in url
+
+
+def test_pwa_manifest_and_service_worker(tmp_path):
+    store = Store(str(tmp_path / "pwa.sqlite"))
+    app = create_app(store=store, settings=Settings.load())
+    client = TestClient(app)
+
+    m = client.get("/manifest.webmanifest")
+    assert m.status_code == 200
+    data = m.json()
+    assert data["display"] == "standalone"
+    assert data["short_name"] == "Orbit"
+
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200
+    assert "orbit-shell-v1" in sw.text

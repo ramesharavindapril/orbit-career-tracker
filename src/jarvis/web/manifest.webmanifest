@@ -1,0 +1,25 @@
+{
+  "name": "Orbit — Career Mission Control",
+  "short_name": "Orbit",
+  "description": "Human-in-the-loop career mission control with Big Sur glassmorphism, verified-facts tailoring, and safe ATS workflows.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111216",
+  "theme_color": "#111216",
+  "icons": [
+    {
+      "src": "/assets/orbit-icon.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/orbit-icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
