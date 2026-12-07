@@ -714,6 +714,7 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
 
     @app.post("/api/facts")
     async def upsert_fact_api(request: Request):
+        import uuid
         uid = current_user(request)
         body = await request.json()
         fid = str(body.get("fact_id") or f"F{uuid.uuid4().hex[:4].upper()}")
