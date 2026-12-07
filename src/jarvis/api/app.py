@@ -45,26 +45,48 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         shown, scores = load_last_digest(db, profile.hash)
         return handle_inbound_command(text, shown, scores, db, policy, notifier)
 
-    def poll_gmail_cycle() -> int:
-        if not gmail.token_path.exists():
+    def poll_gmail_cycle(user_id: str = "local") -> int:
+        first_sync = db.kv_get(f"gmail_initial_sync_done:{user_id}") != "1"
+        query = "newer_than:10d" if first_sync else "newer_than:2d"
+        max_results = 50 if first_sync else 20
+
+        secret = db.load_encrypted_secret(user_id, "gmail")
+        messages: list[dict] = []
+        if secret:
+            messages, updated_tok = gmail.fetch_recent_messages_for_token(secret, max_results=max_results, query=query)
+            if updated_tok:
+                db.store_encrypted_secret(user_id, "gmail", updated_tok, scopes="gmail.readonly,calendar.events")
+        elif user_id == "local" and gmail.token_path.exists():
+            messages = gmail.fetch_recent_messages(max_results=max_results, query=query)
+        else:
             return 0
-        seen = set(json.loads(db.kv_get("gmail_seen_ids") or "[]"))
+
+        seen_key = f"gmail_seen_ids:{user_id}"
+        seen = set(json.loads(db.kv_get(seen_key) or "[]"))
         count = 0
-        for msg in gmail.fetch_recent_messages(max_results=10):
+        for msg in messages:
             if msg["id"] in seen:
                 continue
             seen.add(msg["id"])
             alerts = parse_alert_email(msg["sender"], msg["subject"], msg["body"])
             if alerts:
                 for j in alerts:
-                    db.upsert_job(j)
+                    db.upsert_job(j, user_id=user_id)
                     score_job(j, profile, db, llm=llm)
                 count += len(alerts)
             elif any(k in (msg["subject"] + msg["body"]).lower() for k in ("interview", "shortlisted", "recruiter", "offer")):
                 process_recruiter_email(msg["sender"], msg["subject"], msg["body"], db, policy, llm)
                 count += 1
-        db.kv_set("gmail_seen_ids", json.dumps(list(seen)[-200:]))
+        db.kv_set(seen_key, json.dumps(list(seen)[-500:]))
+        if first_sync:
+            db.kv_set(f"gmail_initial_sync_done:{user_id}", "1")
         return count
+
+    def poll_all_users_gmail() -> int:
+        uids = {r["user_id"] for r in db.q("SELECT user_id FROM user_secrets WHERE provider='gmail'")}
+        if gmail.token_path.exists():
+            uids.add("local")
+        return sum(poll_gmail_cycle(u) for u in uids)
 
     def fetch_ats_sources() -> int:
         import yaml
@@ -115,7 +137,7 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         if os.environ.get("JARVIS_DISABLE_BACKGROUND") == "1":
             yield
             return
-        sched = build_scheduler(run_digest_cycle, poll_fn=poll_gmail_cycle)
+        sched = build_scheduler(run_digest_cycle, poll_fn=poll_all_users_gmail)
         sched.start()
         stop_ev = asyncio.Event()
 
@@ -348,7 +370,10 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             "verified_facts": db.list_facts(user_id=uid),
             "offers": db.list_offers(user_id=uid),
             "integrations": {
-                "gmail": gmail.status(),
+                "gmail": {
+                    **gmail.status(),
+                    "token_present": bool(db.load_encrypted_secret(uid, "gmail")) or (uid == "local" and gmail.token_path.exists()),
+                },
                 "telegram": {"configured": tg.configured()},
                 "whatsapp": {"configured": bool(os.environ.get("WA_TOKEN"))},
                 "llm": {"provider": s.llm_provider},
@@ -361,8 +386,9 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         return {"ok": True, "sent": count}
 
     @app.post("/api/gmail/poll")
-    def trigger_gmail_poll():
-        processed = poll_gmail_cycle()
+    def trigger_gmail_poll(request: Request):
+        uid = current_user(request)
+        processed = poll_gmail_cycle(user_id=uid)
         return {"ok": True, "processed": processed}
 
     @app.post("/api/jobs/fetch")
@@ -673,7 +699,7 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         req = urllib.request.Request("https://oauth2.googleapis.com/token", data=data, method="POST")
         with urllib.request.urlopen(req, timeout=15) as resp:
             tok = _json.loads(resp.read().decode("utf-8"))
-        db.save_secret(uid, "gmail", _json.dumps(tok), scopes="gmail.readonly,calendar.events")
+        db.store_encrypted_secret(uid, "gmail", tok, scopes="gmail.readonly,calendar.events")
         db.log_decision("owner", "connect_google_oauth", uid, "allow", "Connected Gmail & Calendar via Google OAuth2", user_id=uid)
         return "<script>window.opener && window.opener.postMessage('orbit_gmail_connected','*'); window.location='/?connected=gmail';</script><p>Gmail connected! You can close this tab and return to Orbit.</p>"
 
@@ -687,7 +713,7 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         if not email_addr or not token:
             raise HTTPException(400, "email and app password / token required")
         import json as _json
-        db.save_secret(uid, provider, _json.dumps({"email": email_addr, "token": token}), scopes="gmail.readonly,calendar.events")
+        db.store_encrypted_secret(uid, provider, {"email": email_addr, "token": token}, scopes="gmail.readonly,calendar.events")
         db.log_decision("owner", "connect_email", uid, "allow", f"Connected {provider} for {email_addr}", user_id=uid)
         return {"ok": True, "provider": provider, "email": email_addr}
 

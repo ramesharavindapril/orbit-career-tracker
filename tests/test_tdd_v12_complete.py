@@ -237,3 +237,50 @@ def test_multi_portal_gmail_alerts_parser():
     sources = {j.source for j in jobs}
     assert {"indeed_alert", "glassdoor_alert", "foundit_alert", "wellfound_alert", "cutshort_alert", "hirist_alert"} <= sources
     assert all("unsubscribe" not in j.title.lower() for j in jobs)
+
+
+def test_per_user_gmail_poll_10d_first_then_2d(tmp_path, monkeypatch):
+    import json
+    from jarvis.gmail import GmailClient
+
+    calls = []
+
+    def fake_fetch(self, token_data, max_results=15, query="newer_than:2d"):
+        calls.append((query, max_results))
+        return (
+            [
+                {
+                    "id": f"m_{len(calls)}",
+                    "sender": "alerts@indeed.com",
+                    "subject": "Job Alert",
+                    "body": '<a href="https://in.indeed.com/viewjob?jk=999">Staff SDET</a> | Stripe | Bengaluru',
+                }
+            ],
+            None,
+        )
+
+    monkeypatch.setattr(GmailClient, "fetch_recent_messages_for_token", fake_fetch)
+
+    store = Store(str(tmp_path / "gmail_sync.sqlite"))
+    store.x("INSERT INTO users(id, email, display_name, created_at) VALUES('u_friend', 'friend@orbitnet.in', 'Friend', '2026-12-07')")
+    store.store_encrypted_secret("u_friend", "gmail", {"access_token": "tok123"}, scopes="gmail.readonly")
+
+    s = Settings.load()
+    s.enable_multi_user = True
+    app = create_app(store=store, settings=s)
+    client = TestClient(app)
+    client.post("/api/auth/session", json={"user_id": "u_friend"})
+
+    st = client.get("/api/state").json()
+    assert st["integrations"]["gmail"]["token_present"] is True
+
+    # 1st pull: 10 days, max_results=50
+    r1 = client.post("/api/gmail/poll")
+    assert r1.status_code == 200
+    assert r1.json()["processed"] == 1
+    assert calls[0] == ("newer_than:10d", 50)
+
+    # 2nd pull: 2 days, max_results=20
+    r2 = client.post("/api/gmail/poll")
+    assert r2.status_code == 200
+    assert calls[1] == ("newer_than:2d", 20)
