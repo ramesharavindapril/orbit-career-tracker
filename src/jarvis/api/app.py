@@ -171,10 +171,10 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
                 db.record_security_event("auth_failed", "", ip, path, "Missing session")
                 return JSONResponse({"detail": "Authentication required"}, status_code=401)
 
-        # Rate limit (stricter on expensive/revealing routes)
+        # Rate limit (stricter on expensive/revealing routes, keyed per route)
         expensive = any(k in path for k in ("/score", "/mock", "/export", "/ai/test", "/jobs/fetch"))
         limit = 15 if expensive else 120
-        rl_key = f"{uid_hdr or ip}:{path.split('/')[2] if path.startswith('/api/') and len(path.split('/'))>2 else 'root'}"
+        rl_key = f"{uid_hdr or ip}:{path}"
         if path.startswith("/api/") and not limiter.check_rate(rl_key, limit=limit):
             db.record_security_event("rate_limit_429", uid_hdr, ip, path, "Rate limit exceeded")
             return JSONResponse({"detail": "Rate limit exceeded"}, status_code=429)

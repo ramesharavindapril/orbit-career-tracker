@@ -399,7 +399,8 @@
   .empty p { margin: 0; color: var(--text-muted); max-width: 420px; }
   .drawer-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 30; display: none; justify-content: flex-end; }
   .drawer-bg.open { display: flex; animation: modalIn 200ms ease-out; }
-  .drawer { width: min(460px, 100%); background: var(--surface-opaque); border-left: 1px solid var(--border); height: 100%; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+  .drawer { width: min(460px, 100%); background: rgba(15, 16, 20, 0.96); backdrop-filter: blur(36px); -webkit-backdrop-filter: blur(36px); border-left: 1px solid var(--border); height: 100%; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+  [data-theme="light"] .drawer { background: rgba(255, 255, 255, 0.96); }
   dialog {
     background: var(--surface);
     backdrop-filter: blur(12px);
@@ -838,18 +839,25 @@ function isDirectAts(url){
 }
 function extractRecruiterEmail(j){
   const m = String(j?.description || "").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
-  return m ? m[0] : "";
+  if(!m) return "";
+  const em = m[0].toLowerCase();
+  if(["noreply","no-reply","donotreply","compliance@","support@","naukri.com","linkedin.com"].some(x=>em.includes(x))) return "";
+  return m[0];
+}
+function isJunkJobRow(j){
+  const t = (j?.title || "").toLowerCase();
+  return ["please do not pay", "unsubscribe", "report a problem", "block this recruiter"].some(x=>t.includes(x));
 }
 function rowActionHtml(j){
   const direct = isDirectAts(j.url);
   const email = extractRecruiterEmail(j);
   const mailSubj = encodeURIComponent(`Application: ${j.title} — ${j.company}`);
   const mailBody = encodeURIComponent(`Hi,\n\nI applied for ${j.title} at ${j.company}. I have 7+ yrs in Playwright, TypeScript, Python & CI/CD.\n\nBest,\nRamesh`);
-  const mailBtn = email ? `<a href="mailto:${email}?subject=${mailSubj}&body=${mailBody}" onclick="event.stopPropagation()" title="Email ${email}"><button type="button" style="padding:4px 8px;font-size:12px;">Mail ✉</button></a>` : "";
+  const mailBtn = email ? `<a href="mailto:${email}?subject=${mailSubj}&body=${mailBody}" onclick="event.stopPropagation()" title="Email ${email}"><button type="button" style="padding:4px 8px;font-size:12px;white-space:nowrap;">Mail ✉</button></a>` : "";
   const applyBtn = direct
-    ? `<button type="button" class="primary" style="padding:4px 10px;font-size:12px;" onclick="event.stopPropagation();applyJob('${j.id}')">${S.dry_run ? "Simulate" : "Apply"}</button>`
-    : `<a href="${j.url}" target="_blank" rel="noopener" onclick="event.stopPropagation()"><button type="button" style="padding:4px 10px;font-size:12px;">Apply via Site ↗</button></a>`;
-  return `<div style="display:flex;gap:6px;align-items:center;">${applyBtn}${mailBtn}</div>`;
+    ? `<button type="button" class="primary" style="padding:4px 10px;font-size:12px;white-space:nowrap;" onclick="event.stopPropagation();applyJob('${j.id}')">${S.dry_run ? "Simulate" : "Apply"}</button>`
+    : `<a href="${j.url}" target="_blank" rel="noopener" onclick="event.stopPropagation()"><button type="button" style="padding:4px 10px;font-size:12px;white-space:nowrap;">Apply via Site ↗</button></a>`;
+  return `<div class="row-actions" style="display:flex;gap:6px;align-items:center;white-space:nowrap;">${applyBtn}${mailBtn}</div>`;
 }
 
 function openDrawer(jobId){
@@ -860,6 +868,20 @@ function openDrawer(jobId){
   const missing = JSON.parse(sc.missing || "[]");
   const recEmail = extractRecruiterEmail(j);
   const direct = isDirectAts(j.url);
+  const totalSkills = Math.max(matched.length + missing.length, 1);
+  const skillPct = Math.round((100 * matched.length) / totalSkills);
+  const roleWords = ["sdet","qa","quality","automation","test","playwright","staff","lead","engineer"];
+  const titleHits = roleWords.filter(w => (j.title||"").toLowerCase().includes(w)).length;
+  const rolePct = Math.min(100, Math.max(25, titleHits * 25));
+  const locStr = (j.location || "India").toLowerCase();
+  const locPct = (locStr.includes("bengaluru") || locStr.includes("bangalore") || locStr.includes("remote") || locStr.includes("india")) ? 95 : 40;
+  const stackPct = Math.min(100, Math.round((sc.fit * 0.7) + (skillPct * 0.3)));
+  const dims = [
+    { lbl: "Skills Overlap", val: skillPct, col: skillPct >= 60 ? "var(--success)" : "var(--warning)" },
+    { lbl: "Role & Seniority Fit", val: rolePct, col: "var(--signal)" },
+    { lbl: "Location / Remote", val: locPct, col: locPct >= 70 ? "var(--success)" : "var(--accent)" },
+    { lbl: "Overall Stack Alignment", val: stackPct, col: "var(--violet)" },
+  ];
   const dm = `Hi [Name],\n\nI applied for ${j.title} at ${j.company}. I'm a Senior SDET with 7+ yrs across Playwright, TypeScript, Python, k6, and 4-layer CI/CD gates on AWS EKS (cut regression detection from 4 days to <30 min; 30-day notice).\n\nPortfolio: https://ramesharavindapril.github.io/sdet-portfolio/\nCI Repo: https://github.com/ramesharavindapril/playwright-ci-quality-gates`;
   const mailSubj = encodeURIComponent(`Application: ${j.title} — ${j.company}`);
   const mailBody = encodeURIComponent(dm);
@@ -873,6 +895,23 @@ function openDrawer(jobId){
       <div><h2 style="margin:0;font-size:16px;">${j.title}</h2><div style="color:var(--text-muted)">${j.company} · ${j.location || "India"}</div></div>
     </div>
     <div class="card"><div class="card-title">Fit Reason</div><div style="color:var(--text-muted);margin-top:4px;">${sc.reason}</div></div>
+    <div class="card" style="display:grid;gap:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span class="card-title">Profile Match Analytics</span>
+        <span class="mono" style="font-size:11px;color:var(--signal);">${matched.length}/${totalSkills} core skills</span>
+      </div>
+      ${dims.map(d=>`<div class="f-row">
+        <div class="f-meta"><span>${d.lbl}</span><span class="mono" style="font-weight:600;">${d.val}%</span></div>
+        <div class="f-track"><div class="f-fill" style="width:${d.val}%;background:${d.col};"></div></div>
+      </div>`).join("")}
+      <div style="display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--surface-hover);margin-top:4px;" title="Matched vs Missing Skills">
+        <div style="width:${skillPct}%;background:var(--success);"></div>
+        <div style="width:${100-skillPct}%;background:var(--warning);"></div>
+      </div>
+      <div class="mono" style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);">
+        <span>■ Matched ${skillPct}%</span><span>■ Gap ${100-skillPct}%</span>
+      </div>
+    </div>
     <div><div class="card-title">Matched Skills</div><div class="chips" style="margin-top:8px;">${matched.map(s=>`<span class="pill ok">✓ ${s}</span>`).join("") || '<span class="pill">None</span>'}</div></div>
     <div><div class="card-title">Missing Skills</div><div class="chips" style="margin-top:8px;">${missing.map(s=>`<span class="pill warn">✗ ${s}</span>`).join("") || '<span class="pill">None</span>'}</div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -881,6 +920,10 @@ function openDrawer(jobId){
       ${recEmail ? `<a href="mailto:${recEmail}?subject=${mailSubj}&body=${mailBody}"><button type="button" class="primary">Mail ${recEmail} ✉</button></a>` : ""}
       <button type="button" onclick="copyDM(\`${dm.replace(/`/g,"'")}\`)">Copy Tailored DM</button>
       <button type="button" onclick="skipJob('${j.id}')">Skip &amp; Learn</button>
+    </div>
+    <div class="card" style="font-size:12px;color:var(--text-muted);">
+      <div class="card-title" style="margin-bottom:4px;">JD Snapshot</div>
+      <div style="max-height:110px;overflow:auto;line-height:1.45;">${(j.description||"No full JD cached yet — click Open Listing to view.").slice(0,500)}</div>
     </div>
   `;
   $("#drawerBg").classList.add("open");
@@ -1046,7 +1089,7 @@ function render(){
       </div>`;
   } else if(page === "jobs"){
     const rows = S.jobs
-      .filter(j=>!q||(j.title+j.company+j.location).toLowerCase().includes(q))
+      .filter(j=>!isJunkJobRow(j) && (!q||(j.title+j.company+j.location).toLowerCase().includes(q)))
       .sort((a,b)=> jobSortDesc ? ((b.score?.fit||0)-(a.score?.fit||0)) : ((a.score?.fit||0)-(b.score?.fit||0)));
     v.innerHTML = pageHead("Jobs", "Scored roles matched against your Senior SDET profile. Click any row for fit breakdown, or apply directly.", `<button id="fitSortBtn" onclick="toggleJobSort()">Fit ${jobSortDesc?"↓ (High–Low)":"↑ (Low–High)"}</button><button onclick="fetchJobs()">Fetch Jobs</button><button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`) +
       (rows.length ? `<div class="card table-wrap"><table><thead><tr><th style="cursor:pointer;" onclick="toggleJobSort()">Fit ${jobSortDesc?"↓":"↑"}</th><th>Company</th><th>Role</th><th>Location</th><th>Salary</th><th>Source</th><th>Action</th></tr></thead><tbody>
@@ -1292,11 +1335,11 @@ async function addVerifiedFact(){
   if(!scope) return;
   const metric = prompt("Verified metric (e.g., 4d -> <30m, 200+ runs):", "4d -> <30m, 200+ runs") || "";
   await fetch("/api/facts", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({verb:"led", scope, dates:"2023-Present", metric, confirmed:false})});
-  toast("Fact added for review"); load();
+  toast("Fact added for review"); refresh();
 }
 async function confirmFact(fid){
   await fetch(`/api/facts/${encodeURIComponent(fid)}/confirm`, {method:"POST"});
-  toast(`Fact ${fid} confirmed`); load();
+  toast(`Fact ${fid} confirmed`); refresh();
 }
 async function addSampleOffer(){
   const company = prompt("Company name:", "Postman");
@@ -1306,11 +1349,11 @@ async function addSampleOffer(){
   const notice_buyout_lpa = Number(prompt("Employee Buyout Cost (LPA):", "2.0") || 0);
   const variable_lpa = Number(prompt("Variable Pay (excluded from Guaranteed Cash):", "4.0") || 0);
   await fetch("/api/offers", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({company, role:"Senior SDET", fixed_lpa, joining_bonus_lpa, notice_buyout_lpa, variable_lpa, confirmed:false})});
-  toast("Offer snapshot saved (UNCONFIRMED)"); load();
+  toast("Offer snapshot saved (UNCONFIRMED)"); refresh();
 }
 async function confirmOffer(oid){
   await fetch(`/api/offers/${encodeURIComponent(oid)}/confirm`, {method:"POST"});
-  toast("Offer snapshot confirmed"); load();
+  toast("Offer snapshot confirmed"); refresh();
 }
 async function loadMarketSnapshot(){
   try { OB.market = await fetch("/api/market-snapshot").then(r=>r.json()); } catch {}
