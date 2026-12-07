@@ -92,10 +92,7 @@ class GmailClient:
         self.token_path.write_text(creds.to_json())
         return creds
 
-    def fetch_recent_messages(self, max_results: int = 15, query: str = "newer_than:2d") -> list[dict]:
-        creds = self.get_credentials(interactive=False)
-        if not creds:
-            return []
+    def _fetch_with_creds(self, creds, max_results: int, query: str) -> list[dict]:
         from googleapiclient.discovery import build
 
         svc = build("gmail", "v1", credentials=creds)
@@ -113,6 +110,38 @@ class GmailClient:
                 }
             )
         return out
+
+    def fetch_recent_messages(self, max_results: int = 15, query: str = "newer_than:2d") -> list[dict]:
+        creds = self.get_credentials(interactive=False)
+        if not creds:
+            return []
+        return self._fetch_with_creds(creds, max_results=max_results, query=query)
+
+    def fetch_recent_messages_for_token(
+        self,
+        token_data: dict | str,
+        max_results: int = 15,
+        query: str = "newer_than:2d",
+    ) -> tuple[list[dict], dict | None]:
+        import json
+        import os
+        from google.auth.transport.requests import Request
+        from google.oauth2.credentials import Credentials
+
+        tok = json.loads(token_data) if isinstance(token_data, str) else dict(token_data)
+        creds = Credentials(
+            token=tok.get("access_token") or tok.get("token"),
+            refresh_token=tok.get("refresh_token"),
+            token_uri="https://oauth2.googleapis.com/token",
+            client_id=tok.get("client_id") or os.environ.get("GOOGLE_CLIENT_ID"),
+            client_secret=tok.get("client_secret") or os.environ.get("GOOGLE_CLIENT_SECRET"),
+            scopes=SCOPES,
+        )
+        updated: dict | None = None
+        if not creds.valid and creds.refresh_token:
+            creds.refresh(Request())
+            updated = {**tok, "access_token": creds.token}
+        return self._fetch_with_creds(creds, max_results=max_results, query=query), updated
 
     def create_calendar_event(self, summary: str, starts_at_iso: str, duration_min: int = 45, location: str = "") -> str | None:
         creds = self.get_credentials(interactive=False)
