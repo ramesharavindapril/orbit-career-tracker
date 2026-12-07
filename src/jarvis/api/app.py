@@ -622,6 +622,20 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         uid = current_user(request)
         return {"ok": True, "code": db.create_telegram_link_code(uid)}
 
+    @app.post("/api/connections/email")
+    async def connect_email_api(request: Request):
+        uid = current_user(request)
+        body = await request.json()
+        email_addr = str(body.get("email", "")).strip()
+        token = str(body.get("token", "")).strip()
+        provider = str(body.get("provider", "gmail")).strip() or "gmail"
+        if not email_addr or not token:
+            raise HTTPException(400, "email and app password / token required")
+        import json as _json
+        db.save_secret(uid, provider, _json.dumps({"email": email_addr, "token": token}), scopes="gmail.readonly,calendar.events")
+        db.log_decision("owner", "connect_email", uid, "allow", f"Connected {provider} for {email_addr}", user_id=uid)
+        return {"ok": True, "provider": provider, "email": email_addr}
+
     @app.get("/api/account/export")
     def export_account(request: Request):
         uid = current_user(request)

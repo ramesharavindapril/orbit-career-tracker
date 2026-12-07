@@ -1086,6 +1086,18 @@ function render(){
           <button type="button" class="card kpi" onclick="go('interviews')"><span class="kpi-lbl">INTERVIEWS</span><span class="kpi-val">${S.interviews.length}</span></button>
           <button type="button" class="card kpi" onclick="go('settings')"><span class="kpi-lbl">AI CALLS LEFT</span><span class="kpi-val" style="color:var(--signal);">${S.ai_calls_left ?? 60} <span style="font-size:15px;color:var(--text-muted);">/ ${S.ai_calls_limit ?? 60}</span></span><span class="mono" style="font-size:11px;color:var(--text-muted);">Resets 00:00 IST</span></button>
         </div>
+        ${S.jobs.length === 0 ? `<div class="card span-12" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-color:var(--accent);">
+          <div>
+            <span class="pill warn">NEW WORKSPACE · QUICK START</span>
+            <h2 class="card-title" style="margin-top:8px;font-size:15px;">Your Orbit workspace is ready — let's populate it</h2>
+            <p style="margin:4px 0 0;color:var(--text-muted);font-size:13px;">Upload your resume, connect Gmail/Telegram, or fetch live ATS jobs in one click.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${S.enable_onboarding ? `<button type="button" class="primary" onclick="go('onboarding')">Start Onboarding Wizard →</button>` : ""}
+            <button type="button" onclick="fetchJobs()">Fetch Live Jobs</button>
+            <button type="button" onclick="go('settings')">Connect Mail &amp; AI →</button>
+          </div>
+        </div>` : ""}
 
         <button type="button" class="card span-4 kpi" onclick="go('pipeline')">
           <div class="card-title">Pipeline Summary</div>
@@ -1282,11 +1294,39 @@ function render(){
           <h2 class="card-title">AI Usage &amp; Limits</h2>
           <div id="aiUsageBody" style="color:var(--text-muted);font-size:13px;">Loading usage…</div>
         </div>
-        <div class="card span-12"><div class="chips" style="margin-bottom:12px;">
-          <span class="pill ${ig.gmail?.token_present?'ok':'warn'}">Gmail OAuth ${ig.gmail?.token_present?'Ready':'Pending'}</span>
-          <span class="pill ${ig.telegram?.configured?'ok':'warn'}">Telegram ${ig.telegram?.configured?'Ready':'Pending'}</span>
-          <span class="pill ok">LLM: ${(ig.llm?.provider||'gemini').toUpperCase()}</span>
-        </div><pre class="mono" style="white-space:pre-wrap;margin:0;">${JSON.stringify({integrations:S.integrations,facts:S.facts},null,2)}</pre></div>
+        <div class="card span-12" style="display:grid;gap:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div><h2 class="card-title">Connected Accounts &amp; Channels</h2><p style="margin:4px 0 0;color:var(--text-muted);font-size:12px;">Connect your Gmail (App Password / OAuth) for recruiter inbox &amp; job alerts, or link Aura Telegram Bot.</p></div>
+            <div class="chips">
+              <span class="pill ${ig.gmail?.token_present?'ok':'warn'}">Gmail ${ig.gmail?.token_present?'Connected':'Not Connected'}</span>
+              <span class="pill ${ig.telegram?.configured?'ok':'warn'}">Telegram ${ig.telegram?.configured?'Connected':'Not Linked'}</span>
+              <span class="pill ok">LLM: ${(ig.llm?.provider||'gemini').toUpperCase()}</span>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;">
+            <div class="card" style="display:grid;gap:8px;background:var(--surface-2);">
+              <strong style="font-size:13px;">Connect Mail Account (Gmail / IMAP)</strong>
+              <input id="connEmail" type="email" placeholder="your.email@gmail.com" aria-label="Mail address" />
+              <input id="connToken" type="password" placeholder="Google App Password or OAuth token" aria-label="Mail token or App Password" />
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="primary" onclick="connectEmailAccount()">Connect Mail</button>
+                <button type="button" onclick="obRevoke('gmail')">Disconnect</button>
+              </div>
+            </div>
+            <div class="card" style="display:grid;gap:8px;background:var(--surface-2);">
+              <strong style="font-size:13px;">Link Aura Telegram Bot (@RamAravBot)</strong>
+              <p style="margin:0;color:var(--text-muted);font-size:12px;">Generate a one-time link code and send <span class="mono">/link CODE</span> to @RamAravBot.</p>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button type="button" class="primary" onclick="genTgLinkCode()">Generate Link Code</button>
+                <span id="tgLinkOut" class="mono" style="font-size:12px;color:var(--signal);"></span>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:4px;">
+                <a href="/api/account/export" target="_blank"><button type="button">Export My Data</button></a>
+                <button type="button" onclick="logoutOrbit()">Sign Out</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>`;
     loadAISettings();
   } else if(page === "onboarding"){
@@ -1405,6 +1445,23 @@ async function obSavePrefs(){
   toast("Preferences saved");
   render();
 }
+async function connectEmailAccount(){
+  const email = ($("#connEmail")?.value || "").trim();
+  const token = ($("#connToken")?.value || "").trim();
+  if(!email || !token) return toast("Enter both email and App Password / token");
+  const r = await fetch("/api/connections/email", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({email, token, provider:"gmail"})});
+  if(r.ok){ toast(`Connected ${email}`); refresh(); }
+  else { toast("Failed to connect mail"); }
+}
+async function genTgLinkCode(){
+  const r = await fetch("/api/telegram/link-code", {method:"POST"}).then(x=>x.json());
+  if($("#tgLinkOut")) $("#tgLinkOut").textContent = `/link ${r.code}`;
+  toast(`Send /link ${r.code} to @RamAravBot`);
+}
+async function logoutOrbit(){
+  await fetch("/api/auth/logout", {method:"POST"});
+  toast("Signed out"); refresh();
+}
 async function obRevoke(provider){
   await fetch("/api/onboarding/connections/revoke", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({provider})});
   toast(`${provider} connection revoked`);
@@ -1507,17 +1564,28 @@ function renderOnboarding(){
   } else if(OB.step === 5){
     const c = OB.connections || {};
     body = `<div class="bento">
-      <div class="card span-6">
+      <div class="card span-6" style="display:grid;gap:10px;">
         <h2 class="card-title">Gmail &amp; Calendar (Optional)</h2>
         <p style="color:var(--text-muted);font-size:13px;">${c.gmail?.description || "Read recruiter emails & schedule interviews; revoke anytime."}</p>
-        <div class="chips" style="margin-bottom:12px;"><span class="pill">gmail.readonly</span><span class="pill">calendar.events</span></div>
-        <button type="button" onclick="obRevoke('gmail')">Revoke Gmail</button>
+        <div class="chips"><span class="pill">gmail.readonly</span><span class="pill">calendar.events</span></div>
+        <input id="connEmail" type="email" placeholder="your.email@gmail.com" />
+        <input id="connToken" type="password" placeholder="Google App Password or OAuth token" />
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="primary" onclick="connectEmailAccount()">Connect Mail</button>
+          <button type="button" onclick="obRevoke('gmail')">Revoke</button>
+        </div>
       </div>
-      <div class="card span-6">
+      <div class="card span-6" style="display:grid;gap:10px;">
         <h2 class="card-title">Telegram Bot (Optional)</h2>
         <p style="color:var(--text-muted);font-size:13px;">${c.telegram?.description || "One-tap job digest approvals via @RamAravBot; revoke anytime."}</p>
-        <button type="button" onclick="obRevoke('telegram')">Revoke Telegram</button>
-        <button type="button" class="primary" style="margin-left:8px;" onclick="loadMarketSnapshot()">View Market Snapshot →</button>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button type="button" onclick="genTgLinkCode()">Generate Link Code</button>
+          <span id="tgLinkOut" class="mono" style="font-size:12px;color:var(--signal);"></span>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" onclick="obRevoke('telegram')">Revoke Telegram</button>
+          <button type="button" class="primary" onclick="loadMarketSnapshot()">View Market Snapshot →</button>
+        </div>
       </div>
     </div>`;
   } else {
