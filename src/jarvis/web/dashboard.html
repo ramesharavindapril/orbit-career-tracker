@@ -1565,11 +1565,15 @@ function renderOnboarding(){
   const bar = `<div class="chips" style="margin-bottom:16px;">${steps.map((s,i)=>`<button type="button" class="pill ${OB.step===i?'ok':''}" onclick="OB.step=${i};render();">${i+1}. ${s}</button>`).join("")}</div>`;
   let body = "";
   if(OB.step === 0){
-    body = `<div class="card" style="max-width:560px;">
-      <img src="/assets/orbit-logo.svg" alt="Orbit" height="36" style="margin-bottom:12px;" />
+    body = `<div class="card" style="max-width:560px;display:grid;gap:12px;">
+      <img src="/assets/orbit-logo.svg" alt="Orbit" height="36" />
       <h2 class="card-title">Welcome to Orbit</h2>
-      <p style="color:var(--text-muted);">Safety-first, auditable job-search mission control. Tailoring only uses facts you explicitly verify.</p>
-      <button type="button" class="primary" id="obStartBtn" onclick="OB.step=1;render();">Continue as Local User →</button>
+      <p style="margin:0;color:var(--text-muted);">Safety-first, auditable job-search mission control. Tailoring only uses facts you explicitly verify.</p>
+      ${S.user_email ? `<div class="mono" style="font-size:12px;color:var(--signal);">Signed in as ${S.user_email}</div>` : ""}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="primary" id="obStartBtn" onclick="OB.step=1;render();">Start Setup →</button>
+        ${S.enable_multi_user ? `<button type="button" onclick="logoutOrbit()">Switch Account</button>` : ""}
+      </div>
     </div>`;
   } else if(OB.step === 1){
     body = `<div class="card" style="display:grid;gap:12px;max-width:680px;">

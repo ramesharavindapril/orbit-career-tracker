@@ -346,6 +346,8 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         calls_limit = int(getattr(plan, "hosted_daily_call_cap", 60) or 60)
         calls_used = int(usage.get("calls_today", 0) or 0)
         ucfg = db.get_user_config(uid)
+        urow = db.q("SELECT email, display_name FROM users WHERE id=?", (uid,))
+        u_email = urow[0]["email"] if urow else ""
         ob_done = (
             db.kv_get(f"onboarding_done:{uid}") == "1"
             or bool(ucfg.get("preferences"))
@@ -353,6 +355,7 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         )
         return {
             "user_id": uid,
+            "user_email": u_email,
             "onboarding_completed": ob_done,
             "dry_run": db.dry_run,
             "killed": db.killed,
