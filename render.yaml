@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: orbit-career-control
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: JARVIS_ENABLE_MULTI_USER
+        value: "1"
+      - key: JARVIS_ENABLE_ONBOARDING
+        value: "1"
+      - key: ORBIT_ALLOWED_EMAILS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: JARVIS_SESSION_SECRET
+        generateValue: true

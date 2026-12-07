@@ -181,3 +181,23 @@ def test_milestone3_job_queue_ssrf_and_envelope_cipher(tmp_path):
         assert False, "Expected ValueError on tampered ciphertext"
     except ValueError:
         pass
+
+
+def test_invite_only_allowlist_and_health(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORBIT_ALLOWED_EMAILS", "owner@orbitnet.in,friend@orbitnet.in")
+    store = Store(str(tmp_path / "beta.sqlite"))
+    s = Settings.load()
+    s.enable_multi_user = True
+    app = create_app(store=store, settings=s)
+    client = TestClient(app)
+
+    assert client.get("/health").json()["ok"] is True
+
+    # Non-invited user blocked
+    r_block = client.post("/api/auth/magic-link", json={"email": "stranger@example.com"})
+    assert r_block.status_code == 403
+
+    # Invited friend auto-provisioned & allowed
+    r_ok = client.post("/api/auth/magic-link", json={"email": "friend@orbitnet.in"})
+    assert r_ok.status_code == 200
+    assert "/api/auth/magic-link/verify?token=" in r_ok.json()["verify_url"]
