@@ -785,9 +785,37 @@ function toast(msg){
   clearTimeout(t._tm); t._tm = setTimeout(() => t.style.display = "none", 3200);
 }
 
+async function signInWithEmail(){
+  const email = ($("#authEmail")?.value || "").trim();
+  if(!email) return toast("Enter your invited email");
+  const r = await fetch("/api/auth/magic-link", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({email})});
+  const data = await r.json().catch(()=>({}));
+  if(!r.ok){
+    if($("#authErr")) $("#authErr").textContent = data.detail || "Access denied";
+    return;
+  }
+  const vr = await fetch(data.verify_url);
+  if(vr.ok){
+    toast("Signed in to Orbit");
+    refresh();
+  }
+}
+
 async function refresh(){
+  const stRes = await fetch("/api/state");
+  if(stRes.status === 401){
+    $("#view").innerHTML = `<div class="card" style="max-width:440px;margin:60px auto;display:grid;gap:12px;">
+      <span class="pill warn" style="width:fit-content;">INVITE-ONLY BETA · ORBITNET.IN</span>
+      <h1 style="margin:0;font-size:20px;">Sign in to Orbit</h1>
+      <p style="margin:0;color:var(--text-muted);font-size:13px;">Only invited beta users can access this workspace.</p>
+      <input id="authEmail" type="email" placeholder="you@gmail.com" aria-label="Invited email" />
+      <div id="authErr" class="mono" style="font-size:12px;color:var(--danger);"></div>
+      <button type="button" class="primary" onclick="signInWithEmail()">Continue with Invited Email →</button>
+    </div>`;
+    return;
+  }
   const [st, an] = await Promise.all([
-    fetch("/api/state").then(r=>r.json()),
+    stRes.json(),
     fetch("/api/analytics").then(r=>r.json()),
   ]);
   S = st; A = an;
