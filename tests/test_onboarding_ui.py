@@ -46,7 +46,8 @@ def test_onboarding_wizard_ui_flow(tmp_path):
             page.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
             page.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
 
-            page.get_by_role("button", name="Onboarding", exact=True).click()
+            # Dashboard & sidebar are hidden until onboarding is completed
+            assert not page.locator("aside").is_visible()
             assert "Welcome to Orbit" in page.locator("#view").inner_text()
             page.click("#obStartBtn")
 

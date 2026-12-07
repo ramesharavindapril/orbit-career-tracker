@@ -437,6 +437,8 @@
     .log-row { grid-template-columns: 44px 64px 1fr; }
   }
   .mobile-nav { display: none; }
+  body.onboarding-lock aside, body.onboarding-lock header, body.onboarding-lock .mobile-nav { display: none !important; }
+  body.onboarding-lock .content { max-width: 900px; padding-top: 40px; }
   @media (max-width: 640px) {
     aside { display: none; }
     body { padding-bottom: 64px; }
@@ -819,6 +821,9 @@ async function refresh(){
     fetch("/api/analytics").then(r=>r.json()),
   ]);
   S = st; A = an;
+  const locked = Boolean(S.enable_onboarding && !S.onboarding_completed);
+  document.body.classList.toggle("onboarding-lock", locked);
+  if(locked) page = "onboarding";
   buildNav();
   if($("#appBadge")) $("#appBadge").textContent = S.approvals.length;
   $("#dryText").textContent = S.dry_run ? "Dry-Run ON" : "Live Mode";
@@ -1505,6 +1510,13 @@ function useAllSuggestedRoles(roles){
   const inp = $("#obPrefRoles");
   if(inp) inp.value = (roles || []).join(", ");
 }
+async function finishOnboarding(){
+  await fetch("/api/onboarding/complete", {method:"POST"});
+  S.onboarding_completed = true;
+  document.body.classList.remove("onboarding-lock");
+  go("home");
+  refresh();
+}
 async function loadMarketSnapshot(){
   try { OB.market = await fetch("/api/market-snapshot").then(r=>r.json()); } catch {}
   OB.step = 6; render();
@@ -1637,7 +1649,7 @@ function renderOnboarding(){
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
           <span style="color:var(--text-muted);font-size:13px;">Aura Bot is configured &amp; Dry-Run Mode is ON by default.</span>
-          <button type="button" class="primary" onclick="go('home')">Launch Command Center →</button>
+          <button type="button" class="primary" onclick="finishOnboarding()">Launch Command Center →</button>
         </div>
       </div>
     </div>`;
