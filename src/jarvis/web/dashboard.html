@@ -846,7 +846,16 @@ function extractRecruiterEmail(j){
 }
 function isJunkJobRow(j){
   const t = (j?.title || "").toLowerCase();
-  return ["please do not pay", "unsubscribe", "report a problem", "block this recruiter"].some(x=>t.includes(x));
+  return [
+    "please do not pay",
+    "unsubscribe",
+    "report a problem",
+    "block this recruiter",
+    "don't want to receive these mails",
+    "registered with naukri",
+    "terms & conditions",
+    "ieil shall"
+  ].some(x=>t.includes(x));
 }
 function rowActionHtml(j){
   const direct = isDirectAts(j.url);
