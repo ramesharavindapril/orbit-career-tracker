@@ -787,6 +787,15 @@ function toast(msg){
   clearTimeout(t._tm); t._tm = setTimeout(() => t.style.display = "none", 3200);
 }
 
+let authMode = "signin";
+async function signInWithGoogle(){
+  const r = await fetch("/api/auth/google").then(x=>x.json()).catch(()=>({}));
+  if(r.ok && r.auth_url){
+    window.location.href = r.auth_url;
+  } else {
+    if($("#authErr")) $("#authErr").textContent = r.detail || "Google SSO unavailable";
+  }
+}
 async function signInWithEmail(){
   const email = ($("#authEmail")?.value || "").trim();
   if(!email) return toast("Enter your invited email");
@@ -802,18 +811,48 @@ async function signInWithEmail(){
     refresh();
   }
 }
+function renderAuthGate(){
+  document.body.classList.add("onboarding-lock");
+  const isJoin = authMode === "join";
+  $("#view").innerHTML = `<div style="max-width:440px;margin:48px auto;display:grid;gap:16px;">
+    <div style="display:flex;align-items:center;gap:10px;justify-content:center;">
+      <img src="/assets/orbit-icon.svg" alt="Orbit" width="32" height="32" style="border-radius:8px;" />
+      <strong style="font-size:18px;letter-spacing:0.04em;">ORBIT</strong>
+      <span class="pill warn">INVITE-ONLY BETA</span>
+    </div>
+    <div class="card" style="display:grid;gap:14px;padding:22px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--surface-2);padding:4px;border-radius:10px;border:1px solid var(--border);">
+        <button type="button" class="${!isJoin?'primary':''}" style="justify-content:center;" onclick="authMode='signin';renderAuthGate();">Sign In</button>
+        <button type="button" class="${isJoin?'primary':''}" style="justify-content:center;" onclick="authMode='join';renderAuthGate();">Join Orbit</button>
+      </div>
+      <div>
+        <h1 style="margin:0;font-size:20px;">${isJoin ? "Create your Orbit workspace" : "Welcome back to Orbit"}</h1>
+        <p style="margin:4px 0 0;color:var(--text-muted);font-size:13px;">${isJoin ? "Sign up with your invited Google account or email to begin onboarding." : "Sign in to your AI career mission control."}</p>
+      </div>
+      <button type="button" class="primary" style="justify-content:center;padding:10px 14px;" onclick="signInWithGoogle()">
+        <span>Continue with Google (SSO + Gmail Sync)</span>
+      </button>
+      <div style="display:flex;align-items:center;gap:10px;color:var(--text-muted);font-size:11px;">
+        <span style="flex:1;height:1px;background:var(--border);"></span><span>OR USE INVITED EMAIL</span><span style="flex:1;height:1px;background:var(--border);"></span>
+      </div>
+      <label style="display:grid;gap:4px;font-size:12px;color:var(--text-muted);">Email address
+        <input id="authEmail" type="email" placeholder="you@gmail.com" aria-label="Invited email" onkeydown="if(event.key==='Enter')signInWithEmail()" />
+      </label>
+      <div id="authErr" class="mono" style="font-size:12px;color:var(--danger);"></div>
+      <button type="button" style="justify-content:center;padding:10px 14px;" onclick="signInWithEmail()">${isJoin ? "Join with Invited Email →" : "Sign In with Email →"}</button>
+      <div class="chips" style="justify-content:center;padding-top:4px;">
+        <span class="pill">Read-Only Gmail</span>
+        <span class="pill">Dry-Run Safety</span>
+        <span class="pill">Zero Silent Applies</span>
+      </div>
+    </div>
+  </div>`;
+}
 
 async function refresh(){
   const stRes = await fetch("/api/state");
   if(stRes.status === 401){
-    $("#view").innerHTML = `<div class="card" style="max-width:440px;margin:60px auto;display:grid;gap:12px;">
-      <span class="pill warn" style="width:fit-content;">INVITE-ONLY BETA · ORBITNET.IN</span>
-      <h1 style="margin:0;font-size:20px;">Sign in to Orbit</h1>
-      <p style="margin:0;color:var(--text-muted);font-size:13px;">Only invited beta users can access this workspace.</p>
-      <input id="authEmail" type="email" placeholder="you@gmail.com" aria-label="Invited email" />
-      <div id="authErr" class="mono" style="font-size:12px;color:var(--danger);"></div>
-      <button type="button" class="primary" onclick="signInWithEmail()">Continue with Invited Email →</button>
-    </div>`;
+    renderAuthGate();
     return;
   }
   const [st, an] = await Promise.all([

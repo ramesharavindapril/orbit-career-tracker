@@ -284,3 +284,20 @@ def test_per_user_gmail_poll_10d_first_then_2d(tmp_path, monkeypatch):
     r2 = client.post("/api/gmail/poll")
     assert r2.status_code == 200
     assert calls[1] == ("newer_than:2d", 20)
+
+
+def test_google_auth_login_url(tmp_path, monkeypatch):
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-cid.apps.googleusercontent.com")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "test-secret")
+    store = Store(str(tmp_path / "login.sqlite"))
+    s = Settings.load()
+    s.enable_multi_user = True
+    app = create_app(store=store, settings=s)
+    client = TestClient(app)
+
+    r = client.get("/api/auth/google")
+    assert r.status_code == 200
+    assert r.json()["ok"] is True
+    url = r.json()["auth_url"]
+    assert "state=login%3A" in url
+    assert "openid" in url and "gmail.readonly" in url

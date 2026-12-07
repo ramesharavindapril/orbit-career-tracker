@@ -188,7 +188,7 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         uid_hdr = current_user(request) if (not s.enable_multi_user or request.cookies.get("orbit_session") or request.headers.get("X-Orbit-User")) else ""
 
         # Enforce auth on data routes when multi-user mode is enabled
-        if s.enable_multi_user and path.startswith("/api/") and not path.startswith(("/api/auth/", "/api/legal/", "/api/health")):
+        if s.enable_multi_user and path.startswith("/api/") and not path.startswith(("/api/auth/", "/api/legal/", "/api/health", "/api/oauth/google/callback")):
             if not uid_hdr:
                 db.record_security_event("auth_failed", "", ip, path, "Missing session")
                 return JSONResponse({"detail": "Authentication required"}, status_code=401)
@@ -687,15 +687,56 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         )
         return {"ok": True, "configured": True, "auth_url": f"https://accounts.google.com/o/oauth2/v2/auth?{params}"}
 
+    @app.get("/api/auth/google")
+    def google_auth_login(request: Request):
+        import hmac, hashlib
+        from urllib.parse import urlencode
+
+        cid = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+        csec = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+        if not cid or not csec:
+            return {"ok": False, "configured": False, "detail": "Google SSO is not configured on this server."}
+        base = str(request.base_url).rstrip("/")
+        redirect_uri = os.environ.get("GOOGLE_REDIRECT_URI", f"{base}/api/oauth/google/callback")
+        nonce = "login"
+        sig = hmac.new(db._secret_key(), nonce.encode("utf-8"), hashlib.sha256).hexdigest()
+        params = urlencode(
+            {
+                "client_id": cid,
+                "redirect_uri": redirect_uri,
+                "response_type": "code",
+                "scope": "openid email profile https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.events",
+                "access_type": "offline",
+                "prompt": "consent",
+                "state": f"login:{sig}",
+            }
+        )
+        return {"ok": True, "configured": True, "auth_url": f"https://accounts.google.com/o/oauth2/v2/auth?{params}"}
+
     @app.get("/api/oauth/google/callback", response_class=HTMLResponse)
     def google_oauth_callback(request: Request, code: str = "", state: str = ""):
+        import hmac, hashlib
         import json as _json
         import urllib.parse
         import urllib.request
+        import uuid as _uuid
+        from fastapi.responses import RedirectResponse
 
-        uid = db.verify_session(state)
-        if not uid or not code:
+        if not code or not state:
             raise HTTPException(400, "Invalid OAuth state or missing code")
+
+        is_login = state.startswith("login:")
+        if is_login:
+            sig = state.split(":", 1)[1]
+            expected = hmac.new(db._secret_key(), b"login", hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(sig, expected):
+                raise HTTPException(400, "Invalid login OAuth state")
+            uid = ""
+        else:
+            uid = db.verify_session(state) or ""
+            if not uid:
+                raise HTTPException(400, "Invalid OAuth state")
+
         cid = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
         csec = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
         base = str(request.base_url).rstrip("/")
@@ -712,6 +753,38 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         req = urllib.request.Request("https://oauth2.googleapis.com/token", data=data, method="POST")
         with urllib.request.urlopen(req, timeout=15) as resp:
             tok = _json.loads(resp.read().decode("utf-8"))
+
+        if is_login:
+            ureq = urllib.request.Request(
+                "https://www.googleapis.com/oauth2/v2/userinfo",
+                headers={"Authorization": f"Bearer {tok.get('access_token', '')}"},
+            )
+            with urllib.request.urlopen(ureq, timeout=10) as uresp:
+                uinfo = _json.loads(uresp.read().decode("utf-8"))
+            email = str(uinfo.get("email", "")).strip().lower()
+            name = str(uinfo.get("name", "")).strip() or email.split("@")[0]
+            allowed_raw = os.environ.get("ORBIT_ALLOWED_EMAILS", "").strip()
+            if allowed_raw:
+                allowed = {e.strip().lower() for e in allowed_raw.split(",") if e.strip()}
+                if not email or email not in allowed:
+                    return HTMLResponse("<h3>Beta access is invite-only.</h3><p>This Google account is not on the allowlist.</p>", status_code=403)
+            row = db.q("SELECT id FROM users WHERE lower(email)=? AND deleted_at IS NULL", (email,))
+            if row:
+                uid = row[0]["id"]
+            else:
+                uid = f"u_{_uuid.uuid4().hex[:10]}"
+                db.x("INSERT INTO users(id, email, display_name, created_at) VALUES(?,?,?,datetime('now'))", (uid, email, name))
+                db.x(
+                    "INSERT OR IGNORE INTO user_configs(user_id, policy_json, facts_json, preferences_json, blocklist_json, daily_cost_cap_usd, dry_run, llm_mode, llm_provider, llm_model, plan_id, updated_at) "
+                    "VALUES(?, '{}', '{}', '{}', '[]', 2.0, 1, 'hosted', 'gemini', 'gemini-flash-latest', 'launch_free', datetime('now'))",
+                    (uid,),
+                )
+            db.store_encrypted_secret(uid, "gmail", tok, scopes="gmail.readonly,calendar.events")
+            db.log_decision("owner", "login_google_oauth", uid, "allow", f"Signed in via Google SSO ({email})", user_id=uid)
+            resp = RedirectResponse(url="/", status_code=302)
+            resp.set_cookie("orbit_session", db.sign_session(uid), httponly=True, samesite="lax")
+            return resp
+
         db.store_encrypted_secret(uid, "gmail", tok, scopes="gmail.readonly,calendar.events")
         db.log_decision("owner", "connect_google_oauth", uid, "allow", "Connected Gmail & Calendar via Google OAuth2", user_id=uid)
         return "<script>window.opener && window.opener.postMessage('orbit_gmail_connected','*'); window.location='/?connected=gmail';</script><p>Gmail connected! You can close this tab and return to Orbit.</p>"
