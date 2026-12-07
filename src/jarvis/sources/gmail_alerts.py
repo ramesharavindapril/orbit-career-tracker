@@ -25,16 +25,22 @@ def parse_alert_email(sender: str, subject: str, body_html: str) -> list[Job]:
     jobs: list[Job] = []
     seen_urls: set[str] = set()
 
+    SKIP_TEXT = ("unsubscribe", "disclaimer", "privacy", "manage", "preference", "view all", "click here", "report", "fraud", "terms", "settings")
+
     for a in soup.find_all("a", href=True):
         href = a["href"].strip()
         text = a.get_text(" ", strip=True)
         if not text or len(text) < 4:
             continue
+        low_txt = text.lower()
+        low_href = href.lower()
+        if any(s in low_txt for s in SKIP_TEXT) or any(s in low_href for s in ("unsubscribe", "preferences", "login", "privacy", "fraud")):
+            continue
         is_job_link = (
-            "/jobs/view/" in href
-            or "job-listings-" in href
-            or "instahyre.com/job-" in href
-            or ("naukri.com" in href and "job" in href.lower())
+            "/jobs/view/" in low_href
+            or "job-listings-" in low_href
+            or "instahyre.com/job-" in low_href
+            or ("naukri.com" in low_href and "/job/" in low_href)
         )
         if not is_job_link or href in seen_urls:
             continue
