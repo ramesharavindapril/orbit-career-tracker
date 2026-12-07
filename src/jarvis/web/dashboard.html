@@ -655,6 +655,8 @@ function daysInStage(iso){
 
 let orbitListView = false;
 function toggleOrbitView(){ orbitListView = !orbitListView; render(); }
+let jobSortDesc = true;
+function toggleJobSort(){ jobSortDesc = !jobSortDesc; render(); }
 
 function renderOrbitMap(realApps, dryApps){
   const stages = [
@@ -830,13 +832,37 @@ function fitRing(score){
   </svg>`;
 }
 
+function isDirectAts(url){
+  const u = (url||"").toLowerCase();
+  return ["greenhouse.io","lever.co","ashbyhq.com","workday.com","myworkdayjobs.com"].some(d=>u.includes(d));
+}
+function extractRecruiterEmail(j){
+  const m = String(j?.description || "").match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+  return m ? m[0] : "";
+}
+function rowActionHtml(j){
+  const direct = isDirectAts(j.url);
+  const email = extractRecruiterEmail(j);
+  const mailSubj = encodeURIComponent(`Application: ${j.title} — ${j.company}`);
+  const mailBody = encodeURIComponent(`Hi,\n\nI applied for ${j.title} at ${j.company}. I have 7+ yrs in Playwright, TypeScript, Python & CI/CD.\n\nBest,\nRamesh`);
+  const mailBtn = email ? `<a href="mailto:${email}?subject=${mailSubj}&body=${mailBody}" onclick="event.stopPropagation()" title="Email ${email}"><button type="button" style="padding:4px 8px;font-size:12px;">Mail ✉</button></a>` : "";
+  const applyBtn = direct
+    ? `<button type="button" class="primary" style="padding:4px 10px;font-size:12px;" onclick="event.stopPropagation();applyJob('${j.id}')">${S.dry_run ? "Simulate" : "Apply"}</button>`
+    : `<a href="${j.url}" target="_blank" rel="noopener" onclick="event.stopPropagation()"><button type="button" style="padding:4px 10px;font-size:12px;">Apply via Site ↗</button></a>`;
+  return `<div style="display:flex;gap:6px;align-items:center;">${applyBtn}${mailBtn}</div>`;
+}
+
 function openDrawer(jobId){
   const j = S.jobs.find(x => x.id === jobId);
   if(!j) return;
   const sc = j.score || {fit:0, reason:"Unscored", matched:"[]", missing:"[]"};
   const matched = JSON.parse(sc.matched || "[]");
   const missing = JSON.parse(sc.missing || "[]");
+  const recEmail = extractRecruiterEmail(j);
+  const direct = isDirectAts(j.url);
   const dm = `Hi [Name],\n\nI applied for ${j.title} at ${j.company}. I'm a Senior SDET with 7+ yrs across Playwright, TypeScript, Python, k6, and 4-layer CI/CD gates on AWS EKS (cut regression detection from 4 days to <30 min; 30-day notice).\n\nPortfolio: https://ramesharavindapril.github.io/sdet-portfolio/\nCI Repo: https://github.com/ramesharavindapril/playwright-ci-quality-gates`;
+  const mailSubj = encodeURIComponent(`Application: ${j.title} — ${j.company}`);
+  const mailBody = encodeURIComponent(dm);
   $("#drawer").innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;">
       <span class="pill">${(j.sources||[j.source]).join(", ")}</span>
@@ -850,9 +876,10 @@ function openDrawer(jobId){
     <div><div class="card-title">Matched Skills</div><div class="chips" style="margin-top:8px;">${matched.map(s=>`<span class="pill ok">✓ ${s}</span>`).join("") || '<span class="pill">None</span>'}</div></div>
     <div><div class="card-title">Missing Skills</div><div class="chips" style="margin-top:8px;">${missing.map(s=>`<span class="pill warn">✗ ${s}</span>`).join("") || '<span class="pill">None</span>'}</div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <a href="${j.url}" target="_blank" rel="noopener"><button class="primary" type="button">Open Listing ↗</button></a>
+      ${direct ? `<button type="button" class="primary" onclick="applyJob('${j.id}')">${S.dry_run ? "Simulate Apply (Dry-Run)" : "Apply (Tier A)"}</button>` : ""}
+      <a href="${j.url}" target="_blank" rel="noopener"><button class="${direct?'':'primary'}" type="button">${direct ? "Open Listing ↗" : "Apply via Company Site ↗"}</button></a>
+      ${recEmail ? `<a href="mailto:${recEmail}?subject=${mailSubj}&body=${mailBody}"><button type="button" class="primary">Mail ${recEmail} ✉</button></a>` : ""}
       <button type="button" onclick="copyDM(\`${dm.replace(/`/g,"'")}\`)">Copy Tailored DM</button>
-      <button type="button" class="primary" onclick="applyJob('${j.id}')">${S.dry_run ? "Simulate Apply (Dry-Run)" : "Apply (Tier A)"}</button>
       <button type="button" onclick="skipJob('${j.id}')">Skip &amp; Learn</button>
     </div>
   `;
@@ -982,12 +1009,13 @@ function render(){
             <button type="button" onclick="go('jobs')" style="padding:4px 8px;font-size:12px;">View all →</button>
           </div>
           <div class="table-wrap">
-            <table><thead><tr><th>Fit</th><th>Company</th><th>Role</th><th>Location</th><th>Source</th></tr></thead><tbody>
+            <table><thead><tr><th>Fit</th><th>Company</th><th>Role</th><th>Location</th><th>Source</th><th>Action</th></tr></thead><tbody>
               ${topJobs.map(j=>`<tr class="row-click" onclick="openDrawer('${j.id}')">
                 <td class="mono" style="color:var(--accent);font-weight:600;">${j.score?j.score.fit:"-"}</td>
                 <td><div style="display:flex;align-items:center;gap:8px;"><span class="avatar">${mono(j.company)}</span><strong>${j.company}</strong></div></td>
                 <td>${j.title}</td><td>${j.location||"India"}</td><td><span class="pill">${(j.sources||[j.source]).join(", ")}</span></td>
-              </tr>`).join("") || '<tr><td colspan="5" style="color:var(--text-muted)">No jobs tracked yet.</td></tr>'}
+                <td>${rowActionHtml(j)}</td>
+              </tr>`).join("") || '<tr><td colspan="6" style="color:var(--text-muted)">No jobs tracked yet.</td></tr>'}
             </tbody></table>
           </div>
         </div>
@@ -1017,13 +1045,16 @@ function render(){
         </div>`).join("") : `<div class="mono" style="font-size:12px;color:var(--text-muted);">No verified facts saved yet — add your key metrics (e.g., #F12) above.</div>`}
       </div>`;
   } else if(page === "jobs"){
-    const rows = S.jobs.filter(j=>!q||(j.title+j.company+j.location).toLowerCase().includes(q));
-    v.innerHTML = pageHead("Jobs", "Scored roles matched against your Senior SDET profile. Click any row for fit breakdown and DM templates.", `<button onclick="fetchJobs()">Fetch Jobs</button><button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`) +
-      (rows.length ? `<div class="card table-wrap"><table><thead><tr><th>Fit</th><th>Company</th><th>Role</th><th>Location</th><th>Salary</th><th>Source</th></tr></thead><tbody>
+    const rows = S.jobs
+      .filter(j=>!q||(j.title+j.company+j.location).toLowerCase().includes(q))
+      .sort((a,b)=> jobSortDesc ? ((b.score?.fit||0)-(a.score?.fit||0)) : ((a.score?.fit||0)-(b.score?.fit||0)));
+    v.innerHTML = pageHead("Jobs", "Scored roles matched against your Senior SDET profile. Click any row for fit breakdown, or apply directly.", `<button id="fitSortBtn" onclick="toggleJobSort()">Fit ${jobSortDesc?"↓ (High–Low)":"↑ (Low–High)"}</button><button onclick="fetchJobs()">Fetch Jobs</button><button class="primary" onclick="$('#addDialog').showModal()">+ Add Job</button>`) +
+      (rows.length ? `<div class="card table-wrap"><table><thead><tr><th style="cursor:pointer;" onclick="toggleJobSort()">Fit ${jobSortDesc?"↓":"↑"}</th><th>Company</th><th>Role</th><th>Location</th><th>Salary</th><th>Source</th><th>Action</th></tr></thead><tbody>
         ${rows.map(j=>`<tr class="row-click" onclick="openDrawer('${j.id}')">
           <td class="mono" style="color:var(--accent);font-weight:600;">${j.score?j.score.fit:"-"}</td>
           <td><div style="display:flex;align-items:center;gap:8px;"><span class="avatar">${mono(j.company)}</span><strong>${j.company}</strong></div></td>
           <td>${j.title}</td><td>${j.location}</td><td>${j.salary_text||"Undisclosed"}</td><td><span class="pill">${(j.sources||[j.source]).join(", ")}</span></td>
+          <td>${rowActionHtml(j)}</td>
         </tr>`).join("")}
       </tbody></table></div>` : emptyState("briefcase","No matching jobs","No roles match your current filter, or no sources have been fetched yet.","Add Job Manually","$('#addDialog').showModal()"));
   } else if(page === "pipeline"){
