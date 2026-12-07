@@ -166,7 +166,7 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         uid_hdr = current_user(request) if (not s.enable_multi_user or request.cookies.get("orbit_session") or request.headers.get("X-Orbit-User")) else ""
 
         # Enforce auth on data routes when multi-user mode is enabled
-        if s.enable_multi_user and path.startswith("/api/") and not path.startswith(("/api/auth/", "/api/legal/")):
+        if s.enable_multi_user and path.startswith("/api/") and not path.startswith(("/api/auth/", "/api/legal/", "/api/health")):
             if not uid_hdr:
                 db.record_security_event("auth_failed", "", ip, path, "Missing session")
                 return JSONResponse({"detail": "Authentication required"}, status_code=401)
@@ -243,20 +243,41 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         resp.set_cookie("orbit_session", db.sign_session(uid), httponly=True, samesite="lax")
         return resp
 
+    @app.get("/health")
+    def health():
+        return {"ok": True, "service": "orbit"}
+
     @app.post("/api/auth/magic-link")
     async def request_magic_link(request: Request):
         if not s.enable_multi_user:
             raise HTTPException(404, "multi-user auth disabled")
         body = await request.json()
-        email = str(body.get("email", "")).strip()
+        email = str(body.get("email", "")).strip().lower()
         uid = str(body.get("user_id", "")).strip()
-        row = (
-            db.q("SELECT id FROM users WHERE email=? AND deleted_at IS NULL", (email,))
-            if email
-            else db.q("SELECT id FROM users WHERE id=? AND deleted_at IS NULL", (uid,))
-        )
-        if not row:
-            raise HTTPException(403, "public signup disabled; unknown user")
+        allowed_raw = os.environ.get("ORBIT_ALLOWED_EMAILS", "").strip()
+        allowed = {e.strip().lower() for e in allowed_raw.split(",") if e.strip()} if allowed_raw else set()
+        if allowed:
+            if not email or email not in allowed:
+                raise HTTPException(403, "Beta access is invite-only")
+            row = db.q("SELECT id FROM users WHERE lower(email)=? AND deleted_at IS NULL", (email,))
+            if not row:
+                import uuid
+                new_uid = f"u_{uuid.uuid4().hex[:10]}"
+                db.x("INSERT INTO users(id, email, display_name, created_at) VALUES(?,?,?,datetime('now'))", (new_uid, email, email.split("@")[0]))
+                db.x(
+                    "INSERT OR IGNORE INTO user_configs(user_id, policy_json, facts_json, preferences_json, blocklist_json, daily_cost_cap_usd, dry_run, llm_mode, llm_provider, llm_model, plan_id, updated_at) "
+                    "VALUES(?, '{}', '{}', '{}', '[]', 2.0, 1, 'hosted', 'gemini', 'gemini-flash-latest', 'launch_free', datetime('now'))",
+                    (new_uid,),
+                )
+                row = [{"id": new_uid}]
+        else:
+            row = (
+                db.q("SELECT id FROM users WHERE email=? AND deleted_at IS NULL", (email,))
+                if email
+                else db.q("SELECT id FROM users WHERE id=? AND deleted_at IS NULL", (uid,))
+            )
+            if not row:
+                raise HTTPException(403, "public signup disabled; unknown user")
         tok = db.create_magic_link_token(row[0]["id"])
         return {"ok": True, "verify_url": f"/api/auth/magic-link/verify?token={tok}"}
 
