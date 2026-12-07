@@ -345,8 +345,15 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
         usage = db.user_usage_summary(uid)
         calls_limit = int(getattr(plan, "hosted_daily_call_cap", 60) or 60)
         calls_used = int(usage.get("calls_today", 0) or 0)
+        ucfg = db.get_user_config(uid)
+        ob_done = (
+            db.kv_get(f"onboarding_done:{uid}") == "1"
+            or bool(ucfg.get("preferences"))
+            or len(real_apps) > 0
+        )
         return {
             "user_id": uid,
+            "onboarding_completed": ob_done,
             "dry_run": db.dry_run,
             "killed": db.killed,
             "cost_today": round(db.cost_today(user_id=uid), 4),
@@ -630,6 +637,12 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
                 "telegram": {"description": "One-tap job digest approvals via @RamAravBot; revoke anytime."},
             },
         }
+
+    @app.post("/api/onboarding/complete")
+    def onboarding_complete_api(request: Request):
+        uid = current_user(request)
+        db.kv_set(f"onboarding_done:{uid}", "1")
+        return {"ok": True, "onboarding_completed": True}
 
     @app.post("/api/onboarding/connections/revoke")
     async def onboarding_revoke_connection(request: Request):
