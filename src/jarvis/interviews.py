@@ -167,12 +167,14 @@ def evaluate_mock_answer(role: str, category: str, question: str, answer: str, l
         prompt = (
             f"Evaluate this {role} interview answer ({category}).\n"
             f"Question: {question}\nCandidate Answer: {ans}\n"
-            'Return strict JSON: {"score": 0-100, "strengths": ["..."], "gaps": ["..."], "follow_up": "...", "improved_star": "..."}'
+            'Return strict JSON: {"score": 0-100, "strengths": ["..."], "gaps": ["..."], "follow_up": "...", "improved_star": "...", "better_answer": "A concrete 3-5 sentence model answer showing how the candidate could answer this question much better with architecture + verified metrics."}'
         )
         try:
             raw = llm.complete(prompt, tier="strong", purpose="mock_eval")
             m = re.search(r"\{.*\}", raw, re.S)
             data = json.loads(m.group(0) if m else raw)
+            if "better_answer" not in data:
+                data["better_answer"] = data.get("improved_star", "")
             if store:
                 sc = int(data.get("score", 0))
                 store.log_decision("mock_interview", category, role, f"score={sc}", f"{category} · score {sc}")
@@ -190,6 +192,11 @@ def evaluate_mock_answer(role: str, category: str, question: str, answer: str, l
         "gaps": ["Add concrete before/after metrics (e.g., 4 days -> <30 min, 200+ runs, <0.5% flake)"] if len(signals) < 3 else ["Tie outcome to business/release velocity"],
         "follow_up": "What trade-offs did you reject, and how would this scale 10x?",
         "improved_star": "Situation -> Task -> Action (architecture + policy/CI gates) -> Result (quantified impact on speed, flake rate, and compliance).",
+        "better_answer": (
+            f"For {category}, start with the baseline bottleneck (e.g., 4-day regression cycles and ~10%+ flake rate), "
+            "then explain the 4-layer architecture you built (Playwright + contract/API checks + k6/telemetry gates on AWS EKS), "
+            "and close with quantified impact: <30 min feedback across 200+ daily CI runs and <0.5% flake rate."
+        ),
     }
     if store:
         store.log_decision("mock_interview", category, role, f"score={score}", f"{category} · score {score}")

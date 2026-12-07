@@ -967,14 +967,53 @@ async function runDigest(){
   if(btn){ btn.disabled = false; btn.textContent = "Send Digest"; }
   toast(`Telegram digest sent (${r.sent} cards)`); refresh();
 }
+let sttRec = null, sttActive = false, sttBase = "";
+function toggleMockSTT(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btn = $("#sttBtn"), st = $("#sttStatus");
+  if(!SR){
+    toast("Speech-to-Text requires Chrome, Edge, or Safari");
+    return;
+  }
+  if(sttActive && sttRec){
+    sttRec.stop();
+    return;
+  }
+  sttBase = ($("#mAns").value || "").trim();
+  sttRec = new SR();
+  sttRec.continuous = true;
+  sttRec.interimResults = true;
+  sttRec.lang = "en-IN";
+  sttActive = true;
+  if(btn) btn.textContent = "⏹ Stop Recording";
+  if(st) st.textContent = "Listening… speak your answer";
+  sttRec.onresult = (e) => {
+    let finalTxt = "", interim = "";
+    for(let i = 0; i < e.results.length; i++){
+      const tr = e.results[i][0].transcript;
+      if(e.results[i].isFinal) finalTxt += tr + " ";
+      else interim += tr;
+    }
+    $("#mAns").value = [sttBase, (finalTxt + interim).trim()].filter(Boolean).join(" ");
+  };
+  sttRec.onerror = (e) => { toast(`Mic error: ${e.error}`); };
+  sttRec.onend = () => {
+    sttActive = false;
+    if(btn) btn.textContent = "🎤 Speak Answer (STT)";
+    if(st) st.textContent = "";
+  };
+  sttRec.start();
+}
+
 async function genMockQ(){
   const role = $("#mRole").value, category = $("#mCat").value, company = $("#mComp").value;
   const r = await fetch("/api/mock/question", {method:"POST", body:JSON.stringify({role, category, company})}).then(x=>x.json());
   $("#mQText").textContent = r.question; $("#mQCard").style.display = "block"; $("#mEvalCard").style.display = "none";
 }
 async function evalMockA(){
+  if(sttActive && sttRec) sttRec.stop();
   const role = $("#mRole").value, category = $("#mCat").value, question = $("#mQText").textContent, answer = $("#mAns").value;
-  if(!answer.trim()) return toast("Write an answer first");
+  if(!answer.trim()) return toast("Write or speak an answer first");
   const ev = await fetch("/api/mock/evaluate", {method:"POST", body:JSON.stringify({role, category, question, answer})}).then(x=>x.json());
   $("#mEvalCard").innerHTML = `
     <div style="display:flex;gap:16px;align-items:center;margin-bottom:12px;">
@@ -983,8 +1022,9 @@ async function evalMockA(){
     </div>
     <div><div class="card-title">Strengths</div><div class="chips" style="margin:8px 0 12px;">${(ev.strengths||[]).map(s=>`<span class="pill ok">✓ ${s}</span>`).join("")}</div></div>
     <div><div class="card-title">Missing Signals</div><div class="chips" style="margin:8px 0 12px;">${(ev.gaps||[]).map(g=>`<span class="pill warn">⚠ ${g}</span>`).join("")}</div></div>
-    <div style="margin-bottom:8px;"><strong>Follow-Up Pressure Test:</strong> <span style="color:var(--accent);">${ev.follow_up||""}</span></div>
-    <div><strong>Refined STAR Framing:</strong><p style="color:var(--text-muted);margin:4px 0 0;">${ev.improved_star||""}</p></div>`;
+    <div style="margin-bottom:10px;"><strong>Follow-Up Pressure Test:</strong> <span style="color:var(--accent);">${ev.follow_up||""}</span></div>
+    <div style="margin-bottom:10px;"><strong>Refined STAR Framing:</strong><p style="color:var(--text-muted);margin:4px 0 0;">${ev.improved_star||""}</p></div>
+    <div class="card" style="margin-top:8px;border-color:var(--signal);"><strong>How It Can Be Better Answered:</strong><p style="margin:6px 0 0;line-height:1.5;">${ev.better_answer||ev.improved_star||""}</p></div>`;
   $("#mEvalCard").style.display = "block"; toast("Mock answer evaluated");
 }
 
@@ -1155,10 +1195,12 @@ function render(){
       <div class="card" id="mQCard" style="display:none;">
         <div class="card-title" style="color:var(--accent);">Interviewer Question</div>
         <p id="mQText" style="font-size:15px;margin:8px 0 12px;"></p>
-        <textarea id="mAns" rows="5" style="width:100%;" placeholder="Type your STAR / technical architecture answer here…" aria-label="Your answer"></textarea>
-        <div style="display:flex;gap:8px;margin-top:12px;">
+        <textarea id="mAns" rows="5" style="width:100%;" placeholder="Speak or type your STAR / technical architecture answer here…" aria-label="Your answer"></textarea>
+        <div style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap;">
+          <button type="button" id="sttBtn" onclick="toggleMockSTT()">🎤 Speak Answer (STT)</button>
           <button class="primary" onclick="evalMockA()">Evaluate Answer</button>
           <button onclick="genMockQ()">Next Question</button>
+          <span id="sttStatus" class="mono" style="font-size:11px;color:var(--signal);"></span>
         </div>
       </div>
       <div class="card" id="mEvalCard" style="display:none;"></div>`;
