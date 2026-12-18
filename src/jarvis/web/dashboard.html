@@ -949,15 +949,13 @@ function isJunkJobRow(j){
   ].some(x=>t.includes(x));
 }
 function rowActionHtml(j){
-  const direct = isDirectAts(j.url);
   const email = extractRecruiterEmail(j);
   const mailSubj = encodeURIComponent(`Application: ${j.title} — ${j.company}`);
-  const mailBody = encodeURIComponent(`Hi,\n\nI applied for ${j.title} at ${j.company}. I have 7+ yrs in Playwright, TypeScript, Python & CI/CD.\n\nBest,\nRamesh`);
+  const mailBody = encodeURIComponent(`Hi,\n\nI applied for ${j.title} at ${j.company}.\n\nBest,\nRamesh`);
   const mailBtn = email ? `<a href="mailto:${email}?subject=${mailSubj}&body=${mailBody}" onclick="event.stopPropagation()" title="Email ${email}"><button type="button" style="padding:4px 8px;font-size:12px;white-space:nowrap;">Mail ✉</button></a>` : "";
-  const applyBtn = direct
-    ? `<button type="button" class="primary" style="padding:4px 10px;font-size:12px;white-space:nowrap;" onclick="event.stopPropagation();applyJob('${j.id}')">${S.dry_run ? "Simulate" : "Apply"}</button>`
-    : `<a href="${j.url}" target="_blank" rel="noopener" onclick="event.stopPropagation()"><button type="button" style="padding:4px 10px;font-size:12px;white-space:nowrap;">Apply via Site ↗</button></a>`;
-  return `<div class="row-actions" style="display:flex;gap:6px;align-items:center;white-space:nowrap;">${applyBtn}${mailBtn}</div>`;
+  const siteBtn = `<a href="${j.url}" target="_blank" rel="noopener" onclick="event.stopPropagation()"><button type="button" style="padding:4px 10px;font-size:12px;white-space:nowrap;">Apply via Site ↗</button></a>`;
+  const trackBtn = `<button type="button" class="primary" style="padding:4px 10px;font-size:12px;white-space:nowrap;" onclick="event.stopPropagation();trackApplied('${j.id}')">Mark Applied</button>`;
+  return `<div class="row-actions" style="display:flex;gap:6px;align-items:center;white-space:nowrap;">${siteBtn}${trackBtn}${mailBtn}</div>`;
 }
 
 function openDrawer(jobId){
@@ -1015,8 +1013,8 @@ function openDrawer(jobId){
     <div><div class="card-title">Matched Skills</div><div class="chips" style="margin-top:8px;">${matched.map(s=>`<span class="pill ok">✓ ${s}</span>`).join("") || '<span class="pill">None</span>'}</div></div>
     <div><div class="card-title">Missing Skills</div><div class="chips" style="margin-top:8px;">${missing.map(s=>`<span class="pill warn">✗ ${s}</span>`).join("") || '<span class="pill">None</span>'}</div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      ${direct ? `<button type="button" class="primary" onclick="applyJob('${j.id}')">${S.dry_run ? "Simulate Apply (Dry-Run)" : "Apply (Tier A)"}</button>` : ""}
-      <a href="${j.url}" target="_blank" rel="noopener"><button class="${direct?'':'primary'}" type="button">${direct ? "Open Listing ↗" : "Apply via Company Site ↗"}</button></a>
+      <a href="${j.url}" target="_blank" rel="noopener"><button class="primary" type="button">Apply via Site ↗</button></a>
+      <button type="button" onclick="trackApplied('${j.id}')">Mark as Applied ✓</button>
       ${recEmail ? `<a href="mailto:${recEmail}?subject=${mailSubj}&body=${mailBody}"><button type="button" class="primary">Mail ${recEmail} ✉</button></a>` : ""}
       <button type="button" onclick="copyDM(\`${dm.replace(/`/g,"'")}\`)">Copy Tailored DM</button>
       <button type="button" onclick="skipJob('${j.id}')">Skip &amp; Learn</button>
@@ -1030,6 +1028,12 @@ function openDrawer(jobId){
 }
 
 function copyDM(txt){ navigator.clipboard.writeText(txt); toast("Tailored LinkedIn DM copied!"); }
+async function trackApplied(id){
+  const res = await fetch(`/api/jobs/${id}/track`, {method:"POST"}).then(r=>r.json());
+  toast(res.detail || "Tracked in Pipeline");
+  $("#drawerBg").classList.remove("open");
+  refresh();
+}
 async function applyJob(id){
   const res = await fetch(`/api/jobs/${id}/apply`, {method:"POST"}).then(r=>r.json());
   toast(res.detail || `Apply: ${res.status}`);

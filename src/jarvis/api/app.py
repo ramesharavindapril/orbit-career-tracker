@@ -458,6 +458,18 @@ def create_app(store: Store | None = None, settings: Settings | None = None) -> 
             return {"ranked": compare_offers(offers)}
         return {"ranked": compare_offers(body.get("offers", []))}
 
+    @app.post("/api/jobs/{job_id}/track")
+    def track_job_applied(job_id: str, request: Request):
+        uid = current_user(request)
+        j = db.get_job(job_id, user_id=uid)
+        if not j:
+            raise HTTPException(404, "job not found")
+        if db.has_application(job_id, user_id=uid):
+            return {"ok": True, "status": "already_tracked", "detail": "Already tracked in Pipeline"}
+        aid = db.create_application(job_id, "manual", "base", "web_tracker", dry_run=False, status="applied", user_id=uid)
+        db.log_decision("owner", "track_applied", job_id, "allow", f"Marked {j.title} at {j.company} as Applied", user_id=uid)
+        return {"ok": True, "application_id": aid, "status": "applied", "detail": f"Tracked {j.company} in Pipeline"}
+
     @app.post("/api/jobs/add")
     async def add_job(request: Request):
         body = await request.json()
